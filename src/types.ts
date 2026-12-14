@@ -266,15 +266,58 @@ export type GridNodeIcon =
   | 'sliders'
   | 'box';
 
+export type GridZoneVariant = 'default' | 'runway' | 'taxiway' | 'apron' | 'perimeter';
+
 export interface GridZone {
   id: string;
   label: string;
   tag?: string;
+  variant?: GridZoneVariant;
   x: number;
   y: number;
   width: number;
   height: number;
   tone: GridTone;
+}
+
+export interface GridLayer {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  tone: GridTone;
+  style?: 'solid' | 'dashed';
+}
+
+export interface GridAglMarker {
+  id: string;
+  x: number;
+  y: number;
+  kind:
+    | 'rel_c1'
+    | 'rel_c2'
+    | 'threshold'
+    | 'end_light'
+    | 'rtil'
+    | 'papi'
+    | 'twy'
+    | 'apron'
+    | 'floodlight';
+  label?: string;
+  layerId?: string;
+}
+
+export interface GridStuklisItem {
+  code: string;
+  name: string;
+  dimension: string;
+}
+
+export interface GridAglSummaryItem {
+  label: string;
+  count: string;
+  tone: GridTone;
+  shape?: 'circle' | 'square';
 }
 
 export interface GridSwitchPosition {
@@ -316,6 +359,7 @@ export interface GridEdge {
   tone: GridTone;
   style: 'solid' | 'dashed';
   animated: boolean;
+  layerId?: string;
 }
 
 export interface GridNoteItem {
@@ -329,6 +373,10 @@ export interface GridMapPayload {
   zones: GridZone[];
   nodes: GridNode[];
   edges: GridEdge[];
+  layers?: GridLayer[];
+  aglMarkers?: GridAglMarker[];
+  stuklis?: GridStuklisItem[];
+  aglSummary?: GridAglSummaryItem[];
   notesTitle: string;
   notes: GridNoteItem[];
   warningTitle?: string;

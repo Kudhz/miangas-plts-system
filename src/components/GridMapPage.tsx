@@ -111,6 +111,13 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   const [newTemplate, setNewTemplate] = useState<'duplicate' | 'solar_dc' | 'blank'>('duplicate');
   const [creating, setCreating] = useState(false);
   const [nodePickerOpen, setNodePickerOpen] = useState(false);
+  const [activeLayers, setActiveLayers] = useState<string[]>([]);
+
+  const toggleLayer = (layerId: string) => {
+    setActiveLayers((prev) =>
+      prev.includes(layerId) ? prev.filter((id) => id !== layerId) : [...prev, layerId]
+    );
+  };
 
   // Unified dragging state for Edit Mode (node, zone, edge waypoint, edge label)
   const dragRef = useRef<
@@ -223,6 +230,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   };
 
   useEffect(() => {
+    setActiveLayers([]);
     if (!loading && currentMap) {
       fitCanvasToContainer();
       if (canvasWrapRef.current) {
@@ -347,7 +355,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
 
   const handleResetDefault = async () => {
     if (!currentMap || !currentMap.isDefault) return;
-    if (!window.confirm('Reset Electrical Main Grid System ke tata letak bawaan pabrik?')) return;
+    if (!window.confirm(`Reset "${currentMap.name}" ke tata letak bawaan pabrik?`)) return;
     setSaving(true);
     setError(null);
     try {
@@ -815,8 +823,23 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     );
   }
 
-  const { canvas, zones, nodes, edges, notesTitle, notes, warningTitle, warningText } = currentMap.data;
+  const {
+    canvas,
+    zones,
+    nodes,
+    edges,
+    layers,
+    aglMarkers,
+    stuklis,
+    aglSummary,
+    notesTitle,
+    notes,
+    warningTitle,
+    warningText,
+  } = currentMap.data;
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const isLayerActive = (layerId?: string) =>
+    activeLayers.length === 0 || !layerId || activeLayers.includes(layerId);
 
   const selectedNode =
     selected?.type === 'node' ? nodes.find((n) => n.id === selected.id) ?? null : null;
@@ -1251,6 +1274,69 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
             </div>
           </div>
 
+          {/* Optional Layer Filter Strip (e.g., 6 DXF Cable Layers for Airport Site Map) */}
+          {layers && layers.length > 0 && (
+            <div
+              className="px-4 py-2.5 border-b flex flex-wrap items-center gap-1.5"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <span
+                className="text-[10.5px] font-bold uppercase tracking-wider mr-1 inline-flex items-center gap-1"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                Layer Kabel:
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveLayers([])}
+                className="px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition-colors"
+                style={{
+                  backgroundColor:
+                    activeLayers.length === 0 ? 'var(--c-primary)' : 'var(--bg-surface)',
+                  borderColor:
+                    activeLayers.length === 0 ? 'var(--c-primary)' : 'var(--border-hairline)',
+                  color: activeLayers.length === 0 ? '#ffffff' : 'var(--text-secondary)',
+                }}
+              >
+                Semua ({layers.length})
+              </button>
+              {layers.map((layer) => {
+                const t = GRID_TONE_STYLES[layer.tone] ?? GRID_TONE_STYLES.blue;
+                const isOn = activeLayers.includes(layer.id);
+                const edgeCount = edges.filter((e) => e.layerId === layer.id).length;
+                return (
+                  <button
+                    key={layer.id}
+                    type="button"
+                    onClick={() => toggleLayer(layer.id)}
+                    title={layer.description || layer.name}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition-colors ui-hover-surface"
+                    style={{
+                      backgroundColor: isOn ? t.bg : 'var(--bg-surface)',
+                      borderColor: isOn ? t.border : 'var(--border-hairline)',
+                      color: isOn ? t.text : 'var(--text-secondary)',
+                    }}
+                  >
+                    <span
+                      className="inline-block w-3.5 h-0"
+                      style={{
+                        borderTopWidth: '2px',
+                        borderTopStyle: layer.style === 'dashed' ? 'dashed' : 'solid',
+                        borderTopColor: t.stroke,
+                      }}
+                    />
+                    <span>{layer.name}</span>
+                    <span className="text-[10px] font-data opacity-75">({edgeCount})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Scrollable Scaled Stage */}
           <div
             ref={canvasWrapRef}
@@ -1280,10 +1366,14 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   position: 'relative',
                 }}
               >
-                {/* Layer 1: Building Zones */}
+                {/* Layer 1: Building / Airside Zones */}
                 {zones.map((zone) => {
                   const toneStyle = GRID_TONE_STYLES[zone.tone] ?? GRID_TONE_STYLES.slate;
                   const isSelected = selected?.type === 'zone' && selected.id === zone.id;
+                  const variant = zone.variant ?? 'default';
+                  const isRunway = variant === 'runway';
+                  const isTaxiway = variant === 'taxiway';
+                  const isApron = variant === 'apron';
                   return (
                     <div
                       key={zone.id}
@@ -1293,22 +1383,71 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                         e.stopPropagation();
                         setSelected({ type: 'zone', id: zone.id });
                       }}
-                      className={`absolute rounded-2xl border-2 border-dashed transition-colors ${
-                        editMode ? 'cursor-grab active:cursor-grabbing touch-none select-none' : ''
-                      }`}
+                      className={`absolute transition-colors ${
+                        isRunway || isTaxiway
+                          ? 'rounded-lg border-2 border-solid'
+                          : isApron
+                            ? 'rounded-xl border-2 border-solid'
+                            : 'rounded-2xl border-2 border-dashed'
+                      } ${editMode ? 'cursor-grab active:cursor-grabbing touch-none select-none' : ''}`}
                       style={{
                         left: zone.x,
                         top: zone.y,
                         width: zone.width,
                         height: zone.height,
-                        zIndex: 5,
+                        zIndex: isRunway ? 6 : 5,
                         borderColor: isSelected ? 'var(--c-primary)' : toneStyle.border,
-                        backgroundColor: 'color-mix(in srgb, var(--bg-surface) 38%, transparent)',
+                        backgroundColor: isRunway
+                          ? 'color-mix(in srgb, var(--text-primary) 16%, var(--bg-surface))'
+                          : isTaxiway
+                            ? 'color-mix(in srgb, var(--text-primary) 10%, var(--bg-surface))'
+                            : isApron
+                              ? 'color-mix(in srgb, var(--c-primary-bg) 42%, var(--bg-surface))'
+                              : 'color-mix(in srgb, var(--bg-surface) 38%, transparent)',
                       }}
                     >
+                      {/* Runway Centerline & 03 / 21 Designators */}
+                      {isRunway && (
+                        <div className="absolute inset-0 pointer-events-none flex items-center justify-between px-10 overflow-hidden rounded-lg">
+                          <span
+                            className="font-data text-base font-extrabold tracking-widest opacity-80"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            03
+                          </span>
+                          <div
+                            className="flex-1 mx-6 h-0"
+                            style={{
+                              borderTopWidth: '2px',
+                              borderTopStyle: 'dashed',
+                              borderTopColor: 'var(--text-muted)',
+                              opacity: 0.55,
+                            }}
+                          />
+                          <span
+                            className="font-data text-base font-extrabold tracking-widest opacity-80"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            21
+                          </span>
+                        </div>
+                      )}
+                      {isTaxiway && (
+                        <div className="absolute inset-0 pointer-events-none flex justify-center py-2">
+                          <div
+                            className="w-0 h-full"
+                            style={{
+                              borderLeftWidth: '1.5px',
+                              borderLeftStyle: 'dashed',
+                              borderLeftColor: 'var(--c-warning)',
+                              opacity: 0.65,
+                            }}
+                          />
+                        </div>
+                      )}
                       <div
                         onPointerDown={(e) => handleZonePointerDown(e, zone)}
-                        className={`absolute -top-3.5 left-4 px-3 py-0.5 rounded-full border text-[11px] font-bold tracking-wide uppercase select-none ${
+                        className={`absolute -top-3.5 left-4 px-3 py-0.5 rounded-full border text-[11px] font-bold tracking-wide uppercase select-none whitespace-nowrap ${
                           editMode ? 'cursor-grab active:cursor-grabbing' : ''
                         }`}
                         style={{
@@ -1382,6 +1521,72 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                     ))}
                   </defs>
 
+                  {/* Optional AGL Lamp & PAPI Markers */}
+                  {(aglMarkers || []).map((m) => {
+                    const visible = isLayerActive(m.layerId);
+                    const colorMap: Record<typeof m.kind, string> = {
+                      rel_c1: 'var(--c-warning)',
+                      rel_c2: 'var(--c-secondary)',
+                      threshold: 'var(--c-success)',
+                      end_light: 'var(--c-error)',
+                      rtil: 'var(--text-primary)',
+                      papi: 'var(--c-error)',
+                      twy: 'var(--c-primary)',
+                      apron: 'var(--c-primary)',
+                      floodlight: 'var(--c-primary)',
+                    };
+                    const fill = colorMap[m.kind] || 'var(--c-primary)';
+                    return (
+                      <g key={m.id} opacity={visible ? 0.95 : 0.14}>
+                        {m.kind === 'papi' ? (
+                          <rect
+                            x={m.x - 4}
+                            y={m.y - 3.5}
+                            width={8}
+                            height={7}
+                            rx={1.5}
+                            fill={fill}
+                            stroke="var(--bg-surface)"
+                            strokeWidth={1}
+                          />
+                        ) : m.kind === 'floodlight' ? (
+                          <>
+                            <circle
+                              cx={m.x}
+                              cy={m.y}
+                              r={5.5}
+                              fill="var(--c-primary-bg)"
+                              stroke={fill}
+                              strokeWidth={1.8}
+                            />
+                            <circle cx={m.x} cy={m.y} r={2} fill={fill} />
+                          </>
+                        ) : (
+                          <circle
+                            cx={m.x}
+                            cy={m.y}
+                            r={m.kind === 'rtil' ? 3.8 : 3.2}
+                            fill={m.kind === 'rtil' ? 'var(--bg-surface)' : fill}
+                            stroke={m.kind === 'rtil' ? fill : 'var(--bg-surface)'}
+                            strokeWidth={m.kind === 'rtil' ? 1.5 : 0.9}
+                          />
+                        )}
+                        {m.label && (
+                          <text
+                            x={m.x}
+                            y={m.kind === 'papi' ? m.y + 13 : m.y - 9}
+                            textAnchor="middle"
+                            fontSize="9"
+                            fontWeight="700"
+                            fill="var(--text-secondary)"
+                          >
+                            {m.label}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+
                   {edges.map((edge) => {
                     const fromNode = nodeById.get(edge.from);
                     const toNode = nodeById.get(edge.to);
@@ -1398,10 +1603,12 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                     const toneStyle = GRID_TONE_STYLES[edge.tone] ?? GRID_TONE_STYLES.blue;
                     const isSelected = selected?.type === 'edge' && selected.id === edge.id;
                     const dyn = computeDynamicEdgeFlow(edge, nodes, editMode ? {} : switchPreview);
+                    const layerOn = isLayerActive(edge.layerId);
 
                     return (
                       <g
                         key={edge.id}
+                        opacity={layerOn || isSelected ? 1 : 0.14}
                         className={editMode ? 'pointer-events-auto cursor-pointer' : ''}
                         onClick={(e) => {
                           if (!editMode) return;
@@ -1430,7 +1637,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                           markerEnd={`url(#arrow-${dyn.energized ? edge.tone : 'slate'})`}
                         />
                         {/* Animated energy flow overlay */}
-                        {dyn.animated && (
+                        {dyn.animated && layerOn && (
                           <path
                             d={d}
                             fill="none"
@@ -1489,6 +1696,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   const pos = edge.labelPos ?? getMidpoint(pts);
                   const toneStyle = GRID_TONE_STYLES[edge.tone] ?? GRID_TONE_STYLES.blue;
                   const isSelected = selected?.type === 'edge' && selected.id === edge.id;
+                  const layerOn = isLayerActive(edge.layerId);
 
                   return (
                     <div
@@ -1499,10 +1707,10 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                         e.stopPropagation();
                         setSelected({ type: 'edge', id: edge.id });
                       }}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 text-center select-none ${
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 text-center select-none transition-opacity ${
                         editMode ? 'cursor-grab active:cursor-grabbing touch-none' : 'pointer-events-none'
                       }`}
-                      style={{ left: pos.x, top: pos.y, zIndex: 15 }}
+                      style={{ left: pos.x, top: pos.y, zIndex: 15, opacity: layerOn || isSelected ? 1 : 0.14 }}
                       title={editMode ? 'Geser untuk memindah posisi label jalur' : undefined}
                     >
                       <div
@@ -2537,6 +2745,29 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   </div>
                 </div>
 
+                {layers && layers.length > 0 && (
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Layer Kabel
+                    </label>
+                    <CustomSelect
+                      value={selectedEdge.layerId || ''}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id ? { ...ed, layerId: v || undefined } : ed
+                          ),
+                        }))
+                      }
+                      options={[
+                        { value: '', label: 'Tanpa Layer (Selalu Tampil)' },
+                        ...layers.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` })),
+                      ]}
+                    />
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
@@ -2904,6 +3135,113 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
           </div>
         )}
       </div>
+
+      {/* Optional Stuklis Bangunan & Rekap AGL Panel (Site Map) */}
+      {((stuklis && stuklis.length > 0) || (aglSummary && aglSummary.length > 0)) && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {stuklis && stuklis.length > 0 && (
+            <div className="scada-panel p-5 lg:col-span-7 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3
+                  className="text-xs sm:text-[13px] font-bold tracking-wider uppercase"
+                  style={{ color: 'var(--c-primary)' }}
+                >
+                  STUKLIS BANGUNAN & FASILITAS (KODE LAYOUT)
+                </h3>
+                <span
+                  className="text-[11px] font-data px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
+                >
+                  {stuklis.length} fasilitas
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr
+                      className="border-b text-left text-[10.5px] uppercase tracking-wider"
+                      style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-muted)' }}
+                    >
+                      <th className="py-2 pr-3 font-bold">Kode</th>
+                      <th className="py-2 pr-3 font-bold">Nama Bangunan / Fasilitas</th>
+                      <th className="py-2 font-bold">Dimensi / Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stuklis.map((row) => (
+                      <tr
+                        key={row.code}
+                        className="border-b last:border-b-0"
+                        style={{ borderColor: 'var(--border-hairline)' }}
+                      >
+                        <td className="py-2 pr-3 font-data font-bold" style={{ color: 'var(--c-primary)' }}>
+                          {row.code}
+                        </td>
+                        <td className="py-2 pr-3 font-medium" style={{ color: 'var(--text-primary)' }}>
+                          {row.name}
+                        </td>
+                        <td className="py-2 font-data" style={{ color: 'var(--text-muted)' }}>
+                          {row.dimension}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {aglSummary && aglSummary.length > 0 && (
+            <div className="scada-panel p-5 lg:col-span-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3
+                  className="text-xs sm:text-[13px] font-bold tracking-wider uppercase"
+                  style={{ color: 'var(--c-primary)' }}
+                >
+                  SIMBOL & REKAP AGL (TOTAL 122 UNIT)
+                </h3>
+                <span
+                  className="text-[11px] font-data px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}
+                >
+                  RWY 03/21
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                {aglSummary.map((item) => {
+                  const t = GRID_TONE_STYLES[item.tone] ?? GRID_TONE_STYLES.blue;
+                  return (
+                    <div
+                      key={item.label}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs"
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`h-2.5 w-2.5 shrink-0 ${item.shape === 'square' ? 'rounded-[2px]' : 'rounded-full'}`}
+                          style={{ backgroundColor: t.accent }}
+                        />
+                        <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
+                          {item.label}
+                        </span>
+                      </span>
+                      <span
+                        className="font-data font-bold text-[11px] shrink-0"
+                        style={{ color: t.text }}
+                      >
+                        {item.count}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Bottom Operating Notes & Safety Warning Card */}
       <div className="scada-panel p-5 sm:p-6 space-y-4">
