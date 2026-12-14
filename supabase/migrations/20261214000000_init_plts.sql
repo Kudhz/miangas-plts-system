@@ -1,0 +1,49 @@
+-- Miangas PLTS System — Initial PostgreSQL Schema for Supabase
+create table if not exists public.plts_users (
+  id uuid primary key default gen_random_uuid(),
+  username text unique not null,
+  display_name text not null default 'Operator PLTS',
+  role text not null default 'operator' check (role in ('admin', 'operator', 'viewer')),
+  password_hash text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.plts_tickets (
+  id text primary key,
+  title text not null,
+  category text not null default 'Preventive',
+  priority text not null default 'Medium',
+  status text not null default 'Open',
+  assignee text not null default 'Tim Teknisi PLTS',
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.plts_contacts (
+  id text primary key,
+  name text not null,
+  role text not null default 'Teknisi',
+  phone text not null default '-',
+  email text not null default '-',
+  organization text not null default 'Miangas PLTS System',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.plts_audit_logs (
+  id text primary key,
+  timestamp timestamptz not null default now(),
+  device_sn text not null,
+  action text not null,
+  endpoint text not null,
+  payload jsonb not null default '{}'::jsonb,
+  operator text not null default 'admin',
+  success boolean not null default false,
+  response_code text,
+  response_message text
+);
+
+alter table public.plts_users enable row level security;
+alter table public.plts_tickets enable row level security;
+alter table public.plts_contacts enable row level security;
+alter table public.plts_audit_logs enable row level security;
