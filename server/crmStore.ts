@@ -2,6 +2,30 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 
+const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, '') || '';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const isSupabaseEnabled = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+async function sbFetch<T>(table: string, query = '', init?: RequestInit): Promise<T> {
+  const url = `${SUPABASE_URL}/rest/v1/${table}${query}`;
+  const res = await fetch(url, {
+    ...init,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+      ...(init?.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Supabase ${table} error (${res.status}): ${text}`);
+  }
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
+}
+
 export interface MaintenanceTicket {
   id: string;
   title: string;
@@ -108,6 +132,69 @@ const defaultData = (): StoreData => {
   };
 };
 
+interface DbTicketRow {
+  id: string;
+  title: string;
+  category: MaintenanceTicket['category'];
+  priority: MaintenanceTicket['priority'];
+  status: MaintenanceTicket['status'];
+  assignee: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface DbContactRow {
+  id: string;
+  name: string;
+  role: string;
+  phone: string;
+  email: string;
+  organization: string;
+}
+
+interface DbAuditRow {
+  id: string;
+  timestamp: string;
+  device_sn: string;
+  action: string;
+  endpoint: string;
+  payload: Record<string, unknown>;
+  operator: string;
+  success: boolean;
+  response_code?: string | null;
+  response_message?: string | null;
+}
+
+function mapTicket(r: DbTicketRow): MaintenanceTicket {
+  return {
+    id: r.id,
+    title: r.title,
+    category: r.category,
+    priority: r.priority,
+    status: r.status,
+    assignee: r.assignee,
+    notes: r.notes,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function mapAudit(r: DbAuditRow): ControlAuditLog {
+  return {
+    id: r.id,
+    timestamp: r.timestamp,
+    deviceSn: r.device_sn,
+    action: r.action,
+    endpoint: r.endpoint,
+    payload: r.payload ?? {},
+    operator: r.operator,
+    success: r.success,
+    responseCode: r.response_code ?? undefined,
+    responseMessage: r.response_message ?? undefined,
+  };
+}
+
 export class CrmStore {
   private data: StoreData;
 
@@ -133,23 +220,51 @@ export class CrmStore {
   }
 
   private save() {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf8');
+    } catch {
+      // Abaikan pada read-only serverless filesystem (Vercel)
     }
-    fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf8');
   }
 
-  public getTickets() {
+  public async getTickets(): Promise<MaintenanceTicket[]> {
+    if (isSupabaseEnabled) {
+      const rows = await sbFetch<DbTicketRow[]>('plts_tickets', '?order=created_at.desc');
+      return rows.map(mapTicket);
+    }
     return this.data.tickets;
   }
 
-  public createTicket(
+  public async createTicket(
     input: Omit<MaintenanceTicket, 'id' | 'createdAt' | 'updatedAt'>
-  ): MaintenanceTicket {
+  ): Promise<MaintenanceTicket> {
     const now = new Date().toISOString();
+    const id = `TKT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    if (isSupabaseEnabled) {
+      const rows = await sbFetch<DbTicketRow[]>('plts_tickets', '', {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+          title: input.title,
+          category: input.category,
+          priority: input.priority,
+          status: input.status,
+          assignee: input.assignee,
+          notes: input.notes,
+          created_at: now,
+          updated_at: now,
+        }),
+      });
+      return mapTicket(rows[0]);
+    }
+
     const ticket: MaintenanceTicket = {
       ...input,
-      id: `TKT-${String(this.data.tickets.length + 1).padStart(3, '0')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      id,
       createdAt: now,
       updatedAt: now,
     };
@@ -158,22 +273,53 @@ export class CrmStore {
     return ticket;
   }
 
-  public updateTicket(
+  public async updateTicket(
     id: string,
     patch: Partial<Omit<MaintenanceTicket, 'id' | 'createdAt'>>
-  ): MaintenanceTicket | null {
+  ): Promise<MaintenanceTicket | null> {
+    const updatedAt = new Date().toISOString();
+
+    if (isSupabaseEnabled) {
+      const body: Record<string, unknown> = { updated_at: updatedAt };
+      if (patch.title !== undefined) body.title = patch.title;
+      if (patch.category !== undefined) body.category = patch.category;
+      if (patch.priority !== undefined) body.priority = patch.priority;
+      if (patch.status !== undefined) body.status = patch.status;
+      if (patch.assignee !== undefined) body.assignee = patch.assignee;
+      if (patch.notes !== undefined) body.notes = patch.notes;
+
+      const rows = await sbFetch<DbTicketRow[]>(
+        'plts_tickets',
+        `?id=eq.${encodeURIComponent(id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        }
+      );
+      return rows[0] ? mapTicket(rows[0]) : null;
+    }
+
     const idx = this.data.tickets.findIndex((t) => t.id === id);
     if (idx === -1) return null;
     this.data.tickets[idx] = {
       ...this.data.tickets[idx],
       ...patch,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
     };
     this.save();
     return this.data.tickets[idx];
   }
 
-  public deleteTicket(id: string): boolean {
+  public async deleteTicket(id: string): Promise<boolean> {
+    if (isSupabaseEnabled) {
+      const rows = await sbFetch<DbTicketRow[]>(
+        'plts_tickets',
+        `?id=eq.${encodeURIComponent(id)}`,
+        { method: 'DELETE' }
+      );
+      return rows.length > 0;
+    }
+
     const prev = this.data.tickets.length;
     this.data.tickets = this.data.tickets.filter((t) => t.id !== id);
     if (this.data.tickets.length !== prev) {
@@ -183,21 +329,51 @@ export class CrmStore {
     return false;
   }
 
-  public getContacts() {
+  public async getContacts(): Promise<SiteContact[]> {
+    if (isSupabaseEnabled) {
+      const rows = await sbFetch<DbContactRow[]>(
+        'plts_contacts',
+        '?select=id,name,role,phone,email,organization&order=created_at.desc'
+      );
+      return rows;
+    }
     return this.data.contacts;
   }
 
-  public createContact(input: Omit<SiteContact, 'id'>): SiteContact {
-    const contact: SiteContact = {
-      ...input,
-      id: `PIC-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-    };
+  public async createContact(input: Omit<SiteContact, 'id'>): Promise<SiteContact> {
+    const id = `PIC-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    if (isSupabaseEnabled) {
+      const rows = await sbFetch<DbContactRow[]>('plts_contacts', '', {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+          name: input.name,
+          role: input.role,
+          phone: input.phone,
+          email: input.email,
+          organization: input.organization,
+        }),
+      });
+      return rows[0];
+    }
+
+    const contact: SiteContact = { ...input, id };
     this.data.contacts.unshift(contact);
     this.save();
     return contact;
   }
 
-  public deleteContact(id: string): boolean {
+  public async deleteContact(id: string): Promise<boolean> {
+    if (isSupabaseEnabled) {
+      const rows = await sbFetch<DbContactRow[]>(
+        'plts_contacts',
+        `?id=eq.${encodeURIComponent(id)}`,
+        { method: 'DELETE' }
+      );
+      return rows.length > 0;
+    }
+
     const prev = this.data.contacts.length;
     this.data.contacts = this.data.contacts.filter((c) => c.id !== id);
     if (this.data.contacts.length !== prev) {
@@ -207,16 +383,43 @@ export class CrmStore {
     return false;
   }
 
-  public getAuditLogs() {
+  public async getAuditLogs(): Promise<ControlAuditLog[]> {
+    if (isSupabaseEnabled) {
+      const rows = await sbFetch<DbAuditRow[]>(
+        'plts_audit_logs',
+        '?order=timestamp.desc&limit=200'
+      );
+      return rows.map(mapAudit);
+    }
     return this.data.auditLogs;
   }
 
-  public addAuditLog(entry: Omit<ControlAuditLog, 'id' | 'timestamp'>): ControlAuditLog {
-    const log: ControlAuditLog = {
-      ...entry,
-      id: `AUD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-      timestamp: new Date().toISOString(),
-    };
+  public async addAuditLog(
+    entry: Omit<ControlAuditLog, 'id' | 'timestamp'>
+  ): Promise<ControlAuditLog> {
+    const id = `AUD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const timestamp = new Date().toISOString();
+
+    if (isSupabaseEnabled) {
+      const rows = await sbFetch<DbAuditRow[]>('plts_audit_logs', '', {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+          timestamp,
+          device_sn: entry.deviceSn,
+          action: entry.action,
+          endpoint: entry.endpoint,
+          payload: entry.payload,
+          operator: entry.operator,
+          success: entry.success,
+          response_code: entry.responseCode ?? null,
+          response_message: entry.responseMessage ?? null,
+        }),
+      });
+      return mapAudit(rows[0]);
+    }
+
+    const log: ControlAuditLog = { ...entry, id, timestamp };
     this.data.auditLogs.unshift(log);
     if (this.data.auditLogs.length > 200) {
       this.data.auditLogs = this.data.auditLogs.slice(0, 200);
@@ -227,7 +430,6 @@ export class CrmStore {
 
   public recordTelemetry(point: TelemetryPoint) {
     const last = this.data.telemetryHistory[this.data.telemetryHistory.length - 1];
-    // Hindari duplikasi dalam 30 detik
     if (last && Math.abs(point.timestamp - last.timestamp) < 30_000) {
       return;
     }

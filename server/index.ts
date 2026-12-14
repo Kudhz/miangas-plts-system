@@ -264,7 +264,7 @@ app.post('/api/control/execute', async (req, res) => {
     const fullPayload = { deviceSn, ...payload };
     const result = await deye.sendControlCommand(endpoint, fullPayload);
 
-    const log = crm.addAuditLog({
+    const log = await crm.addAuditLog({
       deviceSn,
       action,
       endpoint,
@@ -290,78 +290,110 @@ app.post('/api/control/execute', async (req, res) => {
 });
 
 // CRM Tickets
-app.get('/api/crm/tickets', (_req, res) => {
-  res.json({ tickets: crm.getTickets() });
+app.get('/api/crm/tickets', async (_req, res) => {
+  try {
+    res.json({ tickets: await crm.getTickets() });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal memuat tiket' });
+  }
 });
 
-app.post('/api/crm/tickets', (req, res) => {
-  const { title, category, priority, status, assignee, notes } = req.body;
-  if (!title || typeof title !== 'string') {
-    res.status(400).json({ ok: false, error: 'Judul tiket wajib diisi.' });
-    return;
+app.post('/api/crm/tickets', async (req, res) => {
+  try {
+    const { title, category, priority, status, assignee, notes } = req.body;
+    if (!title || typeof title !== 'string') {
+      res.status(400).json({ ok: false, error: 'Judul tiket wajib diisi.' });
+      return;
+    }
+    const ticket = await crm.createTicket({
+      title: title.trim(),
+      category: category ?? 'Preventive',
+      priority: priority ?? 'Medium',
+      status: status ?? 'Open',
+      assignee: assignee?.trim() || 'Tim Teknisi PLTS',
+      notes: notes?.trim() || '',
+    });
+    res.status(201).json({ ok: true, ticket });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal membuat tiket' });
   }
-  const ticket = crm.createTicket({
-    title: title.trim(),
-    category: category ?? 'Preventive',
-    priority: priority ?? 'Medium',
-    status: status ?? 'Open',
-    assignee: assignee?.trim() || 'Tim Teknisi PLTS',
-    notes: notes?.trim() || '',
-  });
-  res.status(201).json({ ok: true, ticket });
 });
 
-app.patch('/api/crm/tickets/:id', (req, res) => {
-  const updated = crm.updateTicket(req.params.id, req.body);
-  if (!updated) {
-    res.status(404).json({ ok: false, error: 'Tiket tidak ditemukan.' });
-    return;
+app.patch('/api/crm/tickets/:id', async (req, res) => {
+  try {
+    const updated = await crm.updateTicket(String(req.params.id), req.body);
+    if (!updated) {
+      res.status(404).json({ ok: false, error: 'Tiket tidak ditemukan.' });
+      return;
+    }
+    res.json({ ok: true, ticket: updated });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal memperbarui tiket' });
   }
-  res.json({ ok: true, ticket: updated });
 });
 
-app.delete('/api/crm/tickets/:id', (req, res) => {
-  const deleted = crm.deleteTicket(req.params.id);
-  if (!deleted) {
-    res.status(404).json({ ok: false, error: 'Tiket tidak ditemukan.' });
-    return;
+app.delete('/api/crm/tickets/:id', async (req, res) => {
+  try {
+    const deleted = await crm.deleteTicket(String(req.params.id));
+    if (!deleted) {
+      res.status(404).json({ ok: false, error: 'Tiket tidak ditemukan.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal menghapus tiket' });
   }
-  res.json({ ok: true });
 });
 
 // CRM Contacts
-app.get('/api/crm/contacts', (_req, res) => {
-  res.json({ contacts: crm.getContacts() });
+app.get('/api/crm/contacts', async (_req, res) => {
+  try {
+    res.json({ contacts: await crm.getContacts() });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal memuat kontak' });
+  }
 });
 
-app.post('/api/crm/contacts', (req, res) => {
-  const { name, role, phone, email, organization } = req.body;
-  if (!name || typeof name !== 'string') {
-    res.status(400).json({ ok: false, error: 'Nama kontak wajib diisi.' });
-    return;
+app.post('/api/crm/contacts', async (req, res) => {
+  try {
+    const { name, role, phone, email, organization } = req.body;
+    if (!name || typeof name !== 'string') {
+      res.status(400).json({ ok: false, error: 'Nama kontak wajib diisi.' });
+      return;
+    }
+    const contact = await crm.createContact({
+      name: name.trim(),
+      role: role?.trim() || 'Teknisi',
+      phone: phone?.trim() || '-',
+      email: email?.trim() || '-',
+      organization: organization?.trim() || 'Miangas PLTS System',
+    });
+    res.status(201).json({ ok: true, contact });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal menambah kontak' });
   }
-  const contact = crm.createContact({
-    name: name.trim(),
-    role: role?.trim() || 'Teknisi',
-    phone: phone?.trim() || '-',
-    email: email?.trim() || '-',
-    organization: organization?.trim() || 'PLTS Bandara Miangas',
-  });
-  res.status(201).json({ ok: true, contact });
 });
 
-app.delete('/api/crm/contacts/:id', (req, res) => {
-  const deleted = crm.deleteContact(req.params.id);
-  if (!deleted) {
-    res.status(404).json({ ok: false, error: 'Kontak tidak ditemukan.' });
-    return;
+app.delete('/api/crm/contacts/:id', async (req, res) => {
+  try {
+    const deleted = await crm.deleteContact(String(req.params.id));
+    if (!deleted) {
+      res.status(404).json({ ok: false, error: 'Kontak tidak ditemukan.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal menghapus kontak' });
   }
-  res.json({ ok: true });
 });
 
 // Audit Logs
-app.get('/api/crm/audit', (_req, res) => {
-  res.json({ auditLogs: crm.getAuditLogs() });
+app.get('/api/crm/audit', async (_req, res) => {
+  try {
+    res.json({ auditLogs: await crm.getAuditLogs() });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal memuat audit log' });
+  }
 });
 
 // Energy Reports (Daily & Monthly + Peak Load)
