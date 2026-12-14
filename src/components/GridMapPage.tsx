@@ -126,6 +126,9 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
         startClientY: number;
         origX: number;
         origY: number;
+        childNodes: Array<{ id: string; origX: number; origY: number }>;
+        childWaypoints: Array<{ edgeId: string; wpIndex: number; origX: number; origY: number }>;
+        childLabels: Array<{ edgeId: string; origX: number; origY: number }>;
       }
     | {
         kind: 'zoneResize';
@@ -163,6 +166,8 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     | null
   >(null);
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
+  const lastContainerWRef = useRef<number>(0);
+  const [containerW, setContainerW] = useState<number>(1200);
 
   const loadMaps = async (preferId?: string) => {
     setLoading(true);
@@ -202,8 +207,10 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   const fitCanvasToContainer = () => {
     const el = canvasWrapRef.current;
     if (!el || !currentMap) return;
+    const w = el.clientWidth;
+    setContainerW(w);
     const pad = window.innerWidth < 640 ? 16 : 32;
-    const avail = el.clientWidth - pad;
+    const avail = w - pad;
     const targetW = currentMap.data.canvas.width || 1200;
     if (avail > 0 && avail < targetW) {
       setZoom(Math.max(0.24, Math.min(1, Number((avail / targetW).toFixed(3)))));
@@ -215,14 +222,24 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   useEffect(() => {
     if (!loading && currentMap) {
       fitCanvasToContainer();
+      if (canvasWrapRef.current) {
+        lastContainerWRef.current = canvasWrapRef.current.clientWidth;
+      }
     }
-  }, [loading, activeId, editMode]);
+  }, [loading, activeId]);
 
   useEffect(() => {
     const el = canvasWrapRef.current;
     if (!el || !currentMap) return;
     const ro = new ResizeObserver(() => {
-      fitCanvasToContainer();
+      const nextW = el.clientWidth;
+      setContainerW(nextW);
+      // Only auto-fit when viewport width genuinely changes (orientation / window resize),
+      // never override user's manual zoom clicks!
+      if (Math.abs(nextW - lastContainerWRef.current) > 12) {
+        lastContainerWRef.current = nextW;
+        fitCanvasToContainer();
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -388,9 +405,47 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
           nodes: p.nodes.map((n) => (n.id === drag.nodeId ? { ...n, x: nextX, y: nextY } : n)),
         }));
       } else if (drag.kind === 'zone') {
+        const actualDx = nextX - drag.origX;
+        const actualDy = nextY - drag.origY;
+        const childNodeMap = new Map(drag.childNodes.map((c) => [c.id, c]));
+        const childLabelMap = new Map(drag.childLabels.map((c) => [c.edgeId, c]));
         updateDraftPayload((p) => ({
           ...p,
           zones: p.zones.map((z) => (z.id === drag.zoneId ? { ...z, x: nextX, y: nextY } : z)),
+          nodes: p.nodes.map((n) => {
+            const orig = childNodeMap.get(n.id);
+            if (!orig) return n;
+            return {
+              ...n,
+              x: Math.max(8, orig.origX + actualDx),
+              y: Math.max(8, orig.origY + actualDy),
+            };
+          }),
+          edges: p.edges.map((ed) => {
+            let changed = false;
+            let nextWps = ed.waypoints;
+            const matchingWps = drag.childWaypoints.filter((w) => w.edgeId === ed.id);
+            if (matchingWps.length > 0 && ed.waypoints) {
+              nextWps = [...ed.waypoints];
+              for (const w of matchingWps) {
+                nextWps[w.wpIndex] = {
+                  x: Math.max(8, w.origX + actualDx),
+                  y: Math.max(8, w.origY + actualDy),
+                };
+              }
+              changed = true;
+            }
+            let nextLabelPos = ed.labelPos;
+            const lblOrig = childLabelMap.get(ed.id);
+            if (lblOrig) {
+              nextLabelPos = {
+                x: Math.max(8, lblOrig.origX + actualDx),
+                y: Math.max(8, lblOrig.origY + actualDy),
+              };
+              changed = true;
+            }
+            return changed ? { ...ed, waypoints: nextWps, labelPos: nextLabelPos } : ed;
+          }),
         }));
       } else if (drag.kind === 'waypoint') {
         updateDraftPayload((p) => ({
@@ -440,9 +495,33 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   };
 
   const handleZonePointerDown = (e: React.PointerEvent, zone: GridZone) => {
-    if (!editMode) return;
+    if (!editMode || !draft) return;
     e.stopPropagation();
     setSelected({ type: 'zone', id: zone.id });
+
+    // Capture all nodes, edge waypoints, and edge labels currently inside this zone so they move together
+    const inZone = (px: number, py: number) =>
+      px >= zone.x && px <= zone.x + zone.width && py >= zone.y && py <= zone.y + zone.height;
+
+    const childNodes = draft.data.nodes
+      .filter((n) => inZone(n.x + n.width / 2, n.y + n.height / 2))
+      .map((n) => ({ id: n.id, origX: n.x, origY: n.y }));
+
+    const childWaypoints: Array<{ edgeId: string; wpIndex: number; origX: number; origY: number }> = [];
+    const childLabels: Array<{ edgeId: string; origX: number; origY: number }> = [];
+    for (const ed of draft.data.edges) {
+      if (ed.waypoints) {
+        ed.waypoints.forEach((wp, idx) => {
+          if (inZone(wp.x, wp.y)) {
+            childWaypoints.push({ edgeId: ed.id, wpIndex: idx, origX: wp.x, origY: wp.y });
+          }
+        });
+      }
+      if (ed.labelPos && inZone(ed.labelPos.x, ed.labelPos.y)) {
+        childLabels.push({ edgeId: ed.id, origX: ed.labelPos.x, origY: ed.labelPos.y });
+      }
+    }
+
     dragRef.current = {
       kind: 'zone',
       zoneId: zone.id,
@@ -450,6 +529,9 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       startClientY: e.clientY,
       origX: zone.x,
       origY: zone.y,
+      childNodes,
+      childWaypoints,
+      childLabels,
     };
   };
 
@@ -1068,7 +1150,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
               <button
                 type="button"
                 onClick={fitCanvasToContainer}
-                className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
+                className="px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ui-hover-surface inline-flex items-center gap-1"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -1077,7 +1159,21 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                 title="Sesuaikan lebar layar"
                 aria-label="Fit canvas"
               >
-                <Maximize2 className="h-3.5 w-3.5" />
+                <Maximize2 className="h-3 w-3" />
+                Fit
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                className="px-2 py-1 rounded-lg border text-[11px] font-data font-semibold cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: zoom === 1 ? 'var(--c-primary-bg)' : 'var(--bg-surface)',
+                  borderColor: zoom === 1 ? 'var(--c-primary)' : 'var(--border-hairline)',
+                  color: zoom === 1 ? 'var(--c-primary)' : 'var(--text-secondary)',
+                }}
+                title="Tampilkan ukuran asli 100% (geser untuk pan)"
+              >
+                100%
               </button>
             </div>
           </div>
@@ -1085,17 +1181,21 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
           {/* Scrollable Scaled Stage */}
           <div
             ref={canvasWrapRef}
-            className="overflow-x-auto overflow-y-hidden p-2 sm:p-4"
+            className="overflow-auto p-2 sm:p-4"
+            style={{
+              maxHeight: '76vh',
+              WebkitOverflowScrolling: 'touch',
+            }}
             onClick={() => {
               if (!editMode) setSelected(null);
             }}
           >
             <div
               style={{
-                width: `${canvas.width * zoom}px`,
-                height: `${canvas.height * zoom}px`,
+                width: `${Math.ceil(canvas.width * zoom)}px`,
+                height: `${Math.ceil(canvas.height * zoom)}px`,
                 position: 'relative',
-                margin: '0 auto',
+                margin: canvas.width * zoom <= containerW - 20 ? '0 auto' : '0',
               }}
             >
               <div
@@ -1363,6 +1463,20 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   const Icon = GRID_ICON_MAP[node.icon] ?? GRID_ICON_MAP.zap;
                   const isSelected = selected?.type === 'node' && selected.id === node.id;
 
+                  // Proportional inner scaling so shrinking a node scales all elements inside cleanly
+                  const baseDim: Record<GridNodeKind, { w: number; h: number }> = {
+                    device: { w: 186, h: 106 },
+                    switch: { w: 162, h: 166 },
+                    inverter: { w: 222, h: 142 },
+                    loads: { w: 296, h: 142 },
+                    breaker: { w: 68, h: 82 },
+                  };
+                  const refDim = baseDim[node.kind] ?? { w: 180, h: 100 };
+                  const contentScale = Math.max(
+                    0.5,
+                    Math.min(1, node.width / refDim.w, node.height / refDim.h)
+                  );
+
                   return (
                     <div
                       key={node.id}
@@ -1371,14 +1485,14 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                         e.stopPropagation();
                         setSelected({ type: 'node', id: node.id });
                       }}
-                      className={`absolute rounded-xl border select-none flex flex-col justify-between transition-shadow ${
+                      className={`absolute rounded-xl border select-none transition-shadow ${
                         editMode ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-pointer ui-hover-card'
                       }`}
                       style={{
                         left: node.x,
                         top: node.y,
                         width: node.width,
-                        minHeight: node.height,
+                        height: node.height,
                         zIndex: isSelected ? 25 : 20,
                         backgroundColor:
                           node.kind === 'inverter'
@@ -1397,9 +1511,21 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                         boxShadow: isSelected
                           ? '0 0 0 3px var(--c-primary-bg), var(--shadow-card)'
                           : 'var(--shadow-card)',
-                        padding: node.kind === 'breaker' ? '8px 6px' : '10px 12px',
                       }}
                     >
+                      <div
+                        className="h-full w-full overflow-hidden rounded-[10px]"
+                      >
+                        <div
+                          className="flex flex-col justify-between"
+                          style={{
+                            width: `${100 / contentScale}%`,
+                            height: `${100 / contentScale}%`,
+                            transform: contentScale < 0.99 ? `scale(${contentScale})` : undefined,
+                            transformOrigin: 'top left',
+                            padding: node.kind === 'breaker' ? '8px 6px' : '10px 12px',
+                          }}
+                        >
                       {/* Breaker Compact Card */}
                       {node.kind === 'breaker' ? (
                         <div className="flex flex-col items-center justify-center text-center h-full gap-1">
@@ -1599,6 +1725,8 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                           {getTelemetryBadge(node)}
                         </>
                       )}
+                        </div>
+                      </div>
                       {editMode && isSelected && (
                         <div
                           onPointerDown={(e) => handleNodeResizePointerDown(e, node)}
