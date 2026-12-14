@@ -380,6 +380,7 @@ app.use('/api/config', requireAuth, requireAdmin);
 app.use('/api/control', requireAuth, requireAdmin);
 app.use('/api/crm', requireAuth, requireAdmin);
 app.use('/api/reports', requireAuth);
+app.use('/api/grid-maps', requireAuth);
 
 // Live Overview & Telemetry
 app.get('/api/overview', async (req, res) => {
