@@ -34,6 +34,7 @@ import type {
 } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { AirportDxfViewer } from './AirportDxfViewer';
+import { useAnimatedOpen } from '../hooks/useAnimatedOpen';
 import {
   GRID_CATEGORY_OPTIONS,
   GRID_ICON_MAP,
@@ -112,6 +113,8 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   const [newTemplate, setNewTemplate] = useState<'duplicate' | 'solar_dc' | 'blank'>('duplicate');
   const [creating, setCreating] = useState(false);
   const [nodePickerOpen, setNodePickerOpen] = useState(false);
+  const { mounted: createMounted, visible: createVisible } = useAnimatedOpen(createOpen, 190);
+  const { mounted: nodePickerMounted, visible: nodePickerVisible } = useAnimatedOpen(nodePickerOpen, 150);
   const [activeLayers, setActiveLayers] = useState<string[]>([]);
   const [dxfMode, setDxfMode] = useState(true);
 
@@ -1087,12 +1090,16 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                 >
                   <Box className="h-3.5 w-3.5" />+ Node
                 </button>
-                {nodePickerOpen && (
+                {nodePickerMounted && (
                   <div
-                    className="absolute right-0 mt-1.5 w-64 rounded-2xl border p-2 shadow-xl z-40 grid grid-cols-1 gap-1 fade-enter"
+                    className={`absolute right-0 mt-1.5 w-64 rounded-2xl border p-2 shadow-xl z-40 grid grid-cols-1 gap-1 transition-all duration-150 ease-out ${
+                      nodePickerVisible ? 'pointer-events-auto' : 'pointer-events-none'
+                    }`}
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-strong)',
+                      opacity: nodePickerVisible ? 1 : 0,
+                      transform: nodePickerVisible ? 'translateY(0) scale(1)' : 'translateY(-4px) scale(0.98)',
                     }}
                   >
                     <div
@@ -3363,16 +3370,22 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       </div>
 
       {/* Create New Grid Map Modal */}
-      {createOpen && (
+      {createMounted && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[2px] transition-opacity duration-200 ease-out ${
+            createVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
           style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}
           onClick={() => setCreateOpen(false)}
         >
           <form
             onSubmit={handleCreateMap}
             onClick={(e) => e.stopPropagation()}
-            className="scada-panel w-full max-w-md p-5 space-y-4 fade-enter"
+            className="scada-panel w-full max-w-md p-5 space-y-4 transition-all duration-200 ease-out"
+            style={{
+              opacity: createVisible ? 1 : 0,
+              transform: createVisible ? 'scale(1) translateY(0)' : 'scale(0.96) translateY(6px)',
+            }}
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>

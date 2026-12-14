@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { useAnimatedOpen } from '../hooks/useAnimatedOpen';
 import type { NavPage, UserRole } from '../types';
 
 interface SidebarProps {
@@ -63,6 +64,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   online,
   rawCount,
 }) => {
+  const { mounted: drawerMounted, visible: drawerVisible } = useAnimatedOpen(mobileOpen, 240);
+
   const renderItem = (
     item: { id: NavPage; label: string; icon: React.ComponentType<{ className?: string }> },
     badge?: string | number
@@ -221,14 +224,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="sticky top-0 h-screen">{content}</div>
       </aside>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+      {drawerMounted && (
+        <div
+          className={`fixed inset-0 z-50 lg:hidden flex ${
+            drawerVisible ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-200 ease-out"
+            style={{ opacity: drawerVisible ? 1 : 0 }}
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative w-64 max-w-[85vw] h-full z-10">{content}</div>
+          <div
+            className="relative w-64 max-w-[85vw] h-full z-10 will-change-transform"
+            style={{
+              transform: drawerVisible ? 'translateX(0)' : 'translateX(-100%)',
+              transition: 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            {content}
+          </div>
         </div>
       )}
     </>

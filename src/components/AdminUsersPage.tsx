@@ -21,6 +21,7 @@ import type { UserProfile, UserRole } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { UserAvatar } from './UserAvatar';
 import { compressAvatarFile } from '../utils/imageResize';
+import { useAnimatedOpen } from '../hooks/useAnimatedOpen';
 
 interface AdminUsersPageProps {
   currentUser: UserProfile;
@@ -94,6 +95,10 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
   const [statusFilter, setStatusFilter] = useState('all');
 
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+  const { mounted: userModalMounted, visible: userModalVisible } = useAnimatedOpen(
+    Boolean(modalMode),
+    190
+  );
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [form, setForm] = useState<UserFormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
@@ -618,18 +623,25 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
       </div>
 
       {/* Modal Tambah / Edit User */}
-      {modalMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {userModalMounted && (
+        <div
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+            userModalVisible ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
           <div
-            className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/55 backdrop-blur-[2px] transition-opacity duration-200 ease-out"
+            style={{ opacity: userModalVisible ? 1 : 0 }}
             onClick={closeModal}
             aria-hidden="true"
           />
           <div
-            className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border p-6 shadow-2xl fade-enter"
+            className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border p-6 shadow-2xl transition-all duration-200 ease-out"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-strong)',
+              opacity: userModalVisible ? 1 : 0,
+              transform: userModalVisible ? 'scale(1) translateY(0)' : 'scale(0.96) translateY(6px)',
             }}
           >
             <div className="flex items-center justify-between pb-4 border-b" style={{ borderColor: 'var(--border-hairline)' }}>

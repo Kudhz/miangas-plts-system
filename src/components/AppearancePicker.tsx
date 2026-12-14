@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Moon, Palette, RotateCcw, Sun, X, Check } from 'lucide-react';
+import { useAnimatedOpen } from '../hooks/useAnimatedOpen';
 import type { ThemeMode } from '../types';
 import {
   DEFAULT_PALETTES,
@@ -113,11 +114,14 @@ export const AppearancePicker: React.FC<AppearancePickerProps> = ({
   };
 
   const roleMeta = ROLES.find((r) => r.key === role) ?? ROLES[2];
+  const { mounted: modalMounted, visible: modalVisible } = useAnimatedOpen(open, 190);
 
-  const modalNode = open
+  const modalNode = modalMounted
     ? createPortal(
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 fade-enter"
+          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4 transition-opacity duration-200 ease-out ${
+            modalVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="appearance-title"
@@ -125,7 +129,13 @@ export const AppearancePicker: React.FC<AppearancePickerProps> = ({
             if (e.target === e.currentTarget) setOpen(false);
           }}
         >
-          <div className="scada-panel w-full max-w-xl max-h-[88dvh] flex flex-col overflow-hidden">
+          <div
+            className="scada-panel w-full max-w-xl max-h-[88dvh] flex flex-col overflow-hidden transition-all duration-200 ease-out"
+            style={{
+              opacity: modalVisible ? 1 : 0,
+              transform: modalVisible ? 'scale(1) translateY(0)' : 'scale(0.96) translateY(6px)',
+            }}
+          >
             {/* Fixed Modal Header */}
             <div
               className="px-6 py-4 border-b flex items-center justify-between gap-3 shrink-0"

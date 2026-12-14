@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
+import { useAnimatedOpen } from '../hooks/useAnimatedOpen';
 
 export interface SelectOption {
   value: string;
@@ -24,6 +25,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   mono = false,
 }) => {
   const [open, setOpen] = useState(false);
+  const { mounted: menuMounted, visible: menuVisible } = useAnimatedOpen(open, 150);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const selectedOption = options.find((o) => o.value === value) ?? options[0];
@@ -73,13 +75,17 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         />
       </button>
 
-      {open && (
+      {menuMounted && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 mt-1.5 z-50 rounded-xl border py-1 max-h-60 overflow-y-auto shadow-xl fade-enter min-w-[140px]"
+          className={`absolute left-0 right-0 mt-1.5 z-50 rounded-xl border py-1 max-h-60 overflow-y-auto shadow-xl min-w-[140px] transition-all duration-150 ease-out ${
+            menuVisible ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-strong)',
+            opacity: menuVisible ? 1 : 0,
+            transform: menuVisible ? 'translateY(0) scale(1)' : 'translateY(-4px) scale(0.98)',
           }}
         >
           {options.map((opt) => {
