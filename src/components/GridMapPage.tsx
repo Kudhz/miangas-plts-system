@@ -42,7 +42,11 @@ import {
   buildBlankTemplate,
   buildEdgePathPoints,
   buildSolarDcTemplate,
+  computeDynamicEdgeFlow,
+  getActiveSupplyStatus,
   getMidpoint,
+  getSwitchActiveKey,
+  isSwitchPositionOff,
   pointsToSvgPath,
 } from './gridMapHelpers';
 
@@ -105,14 +109,43 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   const [newTemplate, setNewTemplate] = useState<'duplicate' | 'solar_dc' | 'blank'>('duplicate');
   const [creating, setCreating] = useState(false);
 
-  // Dragging state for edit mode
-  const dragRef = useRef<{
-    nodeId: string;
-    startClientX: number;
-    startClientY: number;
-    origX: number;
-    origY: number;
-  } | null>(null);
+  // Unified dragging state for Edit Mode (node, zone, edge waypoint, edge label)
+  const dragRef = useRef<
+    | {
+        kind: 'node';
+        nodeId: string;
+        startClientX: number;
+        startClientY: number;
+        origX: number;
+        origY: number;
+      }
+    | {
+        kind: 'zone';
+        zoneId: string;
+        startClientX: number;
+        startClientY: number;
+        origX: number;
+        origY: number;
+      }
+    | {
+        kind: 'waypoint';
+        edgeId: string;
+        wpIndex: number;
+        startClientX: number;
+        startClientY: number;
+        origX: number;
+        origY: number;
+      }
+    | {
+        kind: 'edgeLabel';
+        edgeId: string;
+        startClientX: number;
+        startClientY: number;
+        origX: number;
+        origY: number;
+      }
+    | null
+  >(null);
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
 
   const loadMaps = async (preferId?: string) => {
@@ -282,12 +315,15 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     }
   };
 
-  // Drag handlers for nodes in Edit Mode
+  // Unified Drag handlers in Edit Mode (nodes, zones, edge waypoints, edge labels)
   const handleNodePointerDown = (e: React.PointerEvent, node: GridNode) => {
     if (!editMode) return;
+    // Don't start dragging node when clicking an interactive button inside it (e.g. COS switch)
+    if ((e.target as HTMLElement).closest('button')) return;
     e.stopPropagation();
     setSelected({ type: 'node', id: node.id });
     dragRef.current = {
+      kind: 'node',
       nodeId: node.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -297,21 +333,157 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
-  const handleNodePointerMove = (e: React.PointerEvent) => {
-    if (!editMode || !dragRef.current) return;
-    const { nodeId, startClientX, startClientY, origX, origY } = dragRef.current;
-    const dx = (e.clientX - startClientX) / zoom;
-    const dy = (e.clientY - startClientY) / zoom;
-    const nextX = Math.max(8, Math.round((origX + dx) / 4) * 4);
-    const nextY = Math.max(8, Math.round((origY + dy) / 4) * 4);
-    updateDraftPayload((p) => ({
-      ...p,
-      nodes: p.nodes.map((n) => (n.id === nodeId ? { ...n, x: nextX, y: nextY } : n)),
-    }));
+  const handleZonePointerDown = (e: React.PointerEvent, zone: GridZone) => {
+    if (!editMode) return;
+    e.stopPropagation();
+    setSelected({ type: 'zone', id: zone.id });
+    dragRef.current = {
+      kind: 'zone',
+      zoneId: zone.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: zone.x,
+      origY: zone.y,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
-  const handleNodePointerUp = () => {
+  const handleWaypointPointerDown = (
+    e: React.PointerEvent,
+    edgeId: string,
+    wpIndex: number,
+    origX: number,
+    origY: number
+  ) => {
+    if (!editMode) return;
+    e.stopPropagation();
+    setSelected({ type: 'edge', id: edgeId });
+    dragRef.current = {
+      kind: 'waypoint',
+      edgeId,
+      wpIndex,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX,
+      origY,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handleEdgeLabelPointerDown = (
+    e: React.PointerEvent,
+    edgeId: string,
+    origX: number,
+    origY: number
+  ) => {
+    if (!editMode) return;
+    e.stopPropagation();
+    setSelected({ type: 'edge', id: edgeId });
+    dragRef.current = {
+      kind: 'edgeLabel',
+      edgeId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX,
+      origY,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent) => {
+    if (!editMode || !dragRef.current) return;
+    const drag = dragRef.current;
+    const dx = (e.clientX - drag.startClientX) / zoom;
+    const dy = (e.clientY - drag.startClientY) / zoom;
+    const nextX = Math.max(8, Math.round((drag.origX + dx) / 4) * 4);
+    const nextY = Math.max(8, Math.round((drag.origY + dy) / 4) * 4);
+
+    if (drag.kind === 'node') {
+      updateDraftPayload((p) => ({
+        ...p,
+        nodes: p.nodes.map((n) => (n.id === drag.nodeId ? { ...n, x: nextX, y: nextY } : n)),
+      }));
+    } else if (drag.kind === 'zone') {
+      updateDraftPayload((p) => ({
+        ...p,
+        zones: p.zones.map((z) => (z.id === drag.zoneId ? { ...z, x: nextX, y: nextY } : z)),
+      }));
+    } else if (drag.kind === 'waypoint') {
+      updateDraftPayload((p) => ({
+        ...p,
+        edges: p.edges.map((ed) => {
+          if (ed.id !== drag.edgeId) return ed;
+          const wps = [...(ed.waypoints || [])];
+          wps[drag.wpIndex] = { x: nextX, y: nextY };
+          return { ...ed, waypoints: wps };
+        }),
+      }));
+    } else if (drag.kind === 'edgeLabel') {
+      updateDraftPayload((p) => ({
+        ...p,
+        edges: p.edges.map((ed) =>
+          ed.id === drag.edgeId ? { ...ed, labelPos: { x: nextX, y: nextY } } : ed
+        ),
+      }));
+    }
+  };
+
+  const handleCanvasPointerUp = () => {
     dragRef.current = null;
+  };
+
+  const handleSelectSwitchPosition = (nodeId: string, posKey: string) => {
+    if (editMode) {
+      updateDraftPayload((p) => ({
+        ...p,
+        nodes: p.nodes.map((n) =>
+          n.id === nodeId && n.switchPositions
+            ? {
+                ...n,
+                switchPositions: n.switchPositions.map((sp) => ({
+                  ...sp,
+                  active: sp.key === posKey,
+                })),
+              }
+            : n
+        ),
+      }));
+    } else {
+      setSwitchPreview((prev) => ({
+        ...prev,
+        [nodeId]: posKey,
+      }));
+    }
+  };
+
+  const handleSaveSwitchPreview = async () => {
+    if (!savedActiveMap || !isAdmin || Object.keys(switchPreview).length === 0) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const nextPayload: GridMapPayload = {
+        ...savedActiveMap.data,
+        nodes: savedActiveMap.data.nodes.map((n) => {
+          const override = switchPreview[n.id];
+          if (!override || !n.switchPositions) return n;
+          return {
+            ...n,
+            switchPositions: n.switchPositions.map((sp) => ({
+              ...sp,
+              active: sp.key === override,
+            })),
+          };
+        }),
+      };
+      const res = await api.updateGridMap(savedActiveMap.id, { data: nextPayload });
+      setMaps((prev) => prev.map((m) => (m.id === res.map.id ? res.map : m)));
+      setSwitchPreview({});
+      setNotice('Posisi switch COS berhasil disimpan sebagai status aktif.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan posisi COS');
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Quick Add helpers in Edit Mode
@@ -655,7 +827,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                 style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning-text)' }}
               >
                 <Move className="h-3.5 w-3.5" />
-                Mode Edit: Geser node langsung di kanvas atau klik item untuk ubah properti
+                Mode Edit: Geser card, zona, label jalur, atau titik belok langsung di kanvas
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -740,9 +912,29 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
               borderColor: 'var(--border-hairline)',
             }}
           >
-            <div className="min-w-0">
-              <div className="text-sm sm:text-[15px] font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-                {currentMap.name}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="text-sm sm:text-[15px] font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                  {currentMap.name}
+                </div>
+                {(() => {
+                  const supply = getActiveSupplyStatus(nodes, editMode ? {} : switchPreview);
+                  if (!supply) return null;
+                  const t = GRID_TONE_STYLES[supply.tone];
+                  return (
+                    <span
+                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold"
+                      style={{
+                        backgroundColor: t.bg,
+                        borderColor: t.border,
+                        color: t.text,
+                      }}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: t.accent }} />
+                      {supply.label}
+                    </span>
+                  );
+                })()}
               </div>
               {currentMap.subtitle && (
                 <div className="text-[11.5px] font-data mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
@@ -818,6 +1010,8 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
               }}
             >
               <div
+                onPointerMove={handleCanvasPointerMove}
+                onPointerUp={handleCanvasPointerUp}
                 style={{
                   width: `${canvas.width}px`,
                   height: `${canvas.height}px`,
@@ -851,12 +1045,16 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                       }}
                     >
                       <div
-                        className="absolute -top-3.5 left-4 px-3 py-0.5 rounded-full border text-[11px] font-bold tracking-wide uppercase"
+                        onPointerDown={(e) => handleZonePointerDown(e, zone)}
+                        className={`absolute -top-3.5 left-4 px-3 py-0.5 rounded-full border text-[11px] font-bold tracking-wide uppercase select-none ${
+                          editMode ? 'cursor-grab active:cursor-grabbing' : ''
+                        }`}
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: isSelected ? 'var(--c-primary)' : 'var(--border-strong)',
                           color: 'var(--text-primary)',
                         }}
+                        title={editMode ? 'Geser untuk memindah zona' : undefined}
                       >
                         {zone.label}
                       </div>
@@ -915,6 +1113,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                     const d = pointsToSvgPath(pts);
                     const toneStyle = GRID_TONE_STYLES[edge.tone] ?? GRID_TONE_STYLES.blue;
                     const isSelected = selected?.type === 'edge' && selected.id === edge.id;
+                    const dyn = computeDynamicEdgeFlow(edge, nodes, editMode ? {} : switchPreview);
 
                     return (
                       <g
@@ -928,29 +1127,63 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                       >
                         {/* Invisible wide hit-area for easier clicking in Edit Mode */}
                         {editMode && (
-                          <path d={d} fill="none" stroke="transparent" strokeWidth={14} />
+                          <path d={d} fill="none" stroke="transparent" strokeWidth={16} />
                         )}
                         {/* Subtle base wire */}
                         <path
                           d={d}
                           fill="none"
-                          stroke={isSelected ? 'var(--c-primary)' : toneStyle.stroke}
-                          strokeOpacity={edge.animated ? 0.25 : 0.7}
-                          strokeWidth={isSelected ? 4 : 2.5}
-                          strokeDasharray={edge.style === 'dashed' ? '6 5' : undefined}
-                          markerEnd={`url(#arrow-${edge.tone})`}
+                          stroke={
+                            isSelected
+                              ? 'var(--c-primary)'
+                              : dyn.energized
+                                ? toneStyle.stroke
+                                : 'var(--wire-idle)'
+                          }
+                          strokeOpacity={dyn.animated ? 0.28 : dyn.energized ? 0.72 : 0.45}
+                          strokeWidth={isSelected ? 4 : dyn.energized ? 2.6 : 2}
+                          strokeDasharray={dyn.style === 'dashed' ? '6 5' : undefined}
+                          markerEnd={`url(#arrow-${dyn.energized ? edge.tone : 'slate'})`}
                         />
                         {/* Animated energy flow overlay */}
-                        {edge.animated && (
+                        {dyn.animated && (
                           <path
                             d={d}
                             fill="none"
                             stroke={toneStyle.stroke}
-                            strokeWidth={isSelected ? 3.5 : 2.4}
+                            strokeWidth={isSelected ? 3.5 : 2.6}
                             className="flow-forward"
                             markerEnd={`url(#arrow-${edge.tone})`}
                           />
                         )}
+                        {/* Draggable Waypoint Handles in Edit Mode when Edge is selected */}
+                        {editMode &&
+                          isSelected &&
+                          (edge.waypoints || []).map((wp, idx) => (
+                            <g
+                              key={`wp-${edge.id}-${idx}`}
+                              className="pointer-events-auto cursor-grab active:cursor-grabbing"
+                              onPointerDown={(e) =>
+                                handleWaypointPointerDown(e, edge.id, idx, wp.x, wp.y)
+                              }
+                            >
+                              <circle
+                                cx={wp.x}
+                                cy={wp.y}
+                                r={9}
+                                fill="var(--c-primary)"
+                                fillOpacity={0.22}
+                              />
+                              <circle
+                                cx={wp.x}
+                                cy={wp.y}
+                                r={5}
+                                fill="var(--bg-surface)"
+                                stroke="var(--c-primary)"
+                                strokeWidth={2.5}
+                              />
+                            </g>
+                          ))}
                       </g>
                     );
                   })}
@@ -976,15 +1209,17 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   return (
                     <div
                       key={`lbl-${edge.id}`}
+                      onPointerDown={(e) => handleEdgeLabelPointerDown(e, edge.id, pos.x, pos.y)}
                       onClick={(e) => {
                         if (!editMode) return;
                         e.stopPropagation();
                         setSelected({ type: 'edge', id: edge.id });
                       }}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 text-center ${
-                        editMode ? 'cursor-pointer' : 'pointer-events-none'
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 text-center select-none ${
+                        editMode ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'
                       }`}
                       style={{ left: pos.x, top: pos.y, zIndex: 15 }}
+                      title={editMode ? 'Geser untuk memindah posisi label jalur' : undefined}
                     >
                       <div
                         className="px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold whitespace-nowrap shadow-xs"
@@ -1021,8 +1256,6 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                     <div
                       key={node.id}
                       onPointerDown={(e) => handleNodePointerDown(e, node)}
-                      onPointerMove={handleNodePointerMove}
-                      onPointerUp={handleNodePointerUp}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelected({ type: 'node', id: node.id });
@@ -1143,7 +1376,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                             </div>
                           )}
 
-                          {/* Switch Positions (COS 1 / COS 2) */}
+                          {/* Switch Positions (COS 1 / COS 2) — Interactive ON/OFF selector */}
                           {node.kind === 'switch' && node.switchPositions && (
                             <div
                               className="mt-2 rounded-lg p-1.5 space-y-1 border"
@@ -1153,44 +1386,61 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                               }}
                             >
                               {node.switchPositions.map((pos) => {
-                                const previewKey = switchPreview[node.id];
-                                const isActive = previewKey
-                                  ? previewKey === pos.key
-                                  : Boolean(pos.active);
+                                const activeKey = getSwitchActiveKey(
+                                  node,
+                                  editMode ? {} : switchPreview
+                                );
+                                const isActive = activeKey === pos.key;
+                                const isOffOption = isSwitchPositionOff(pos.key, pos.label);
                                 return (
                                   <button
                                     key={pos.key}
                                     type="button"
                                     onClick={(e) => {
-                                      if (editMode) return;
                                       e.stopPropagation();
-                                      setSwitchPreview((prev) => ({
-                                        ...prev,
-                                        [node.id]: pos.key,
-                                      }));
+                                      handleSelectSwitchPosition(node.id, pos.key);
                                     }}
-                                    className="w-full flex items-center justify-between gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-data text-left cursor-pointer"
+                                    className="w-full flex items-center justify-between gap-1 px-1.5 py-1 rounded text-[10.5px] font-data text-left cursor-pointer transition-colors"
                                     style={{
-                                      backgroundColor: isActive ? toneStyle.bg : 'transparent',
+                                      backgroundColor: isActive
+                                        ? isOffOption
+                                          ? 'var(--c-error-bg)'
+                                          : 'var(--c-success-bg)'
+                                        : 'transparent',
                                       color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
                                       fontWeight: isActive ? 700 : 500,
                                     }}
-                                    title="Klik untuk simulasi posisi switch"
+                                    title="Klik untuk mengaktifkan posisi COS ini"
                                   >
-                                    <span>
+                                    <span className="truncate">
                                       {pos.key} — {pos.label}
                                     </span>
-                                    {pos.badge && (
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      {pos.badge && (
+                                        <span
+                                          className="text-[8.5px] px-1 py-0.2 rounded font-bold"
+                                          style={{
+                                            backgroundColor: 'var(--c-primary-bg)',
+                                            color: 'var(--c-primary)',
+                                          }}
+                                        >
+                                          {pos.badge}
+                                        </span>
+                                      )}
                                       <span
-                                        className="text-[9px] px-1.5 py-0.2 rounded font-bold"
+                                        className="text-[8.5px] px-1.5 py-0.2 rounded font-bold uppercase"
                                         style={{
-                                          backgroundColor: 'var(--c-primary-bg)',
-                                          color: 'var(--c-primary)',
+                                          backgroundColor: isActive
+                                            ? isOffOption
+                                              ? 'var(--c-error)'
+                                              : 'var(--c-success)'
+                                            : 'var(--bg-elevated)',
+                                          color: isActive ? '#ffffff' : 'var(--text-muted)',
                                         }}
                                       >
-                                        {pos.badge}
+                                        {isActive ? (isOffOption ? 'OFF' : 'ON') : 'OFF'}
                                       </span>
-                                    )}
+                                    </div>
                                   </button>
                                 );
                               })}
@@ -1245,8 +1495,8 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
             </div>
           </div>
 
-          {/* Selected Node Quick Footer in View Mode */}
-          {!editMode && selectedNode && (
+          {/* COS Switch Simulation Bar + Selected Node Quick Footer in View Mode */}
+          {!editMode && (Object.keys(switchPreview).length > 0 || selectedNode) && (
             <div
               className="px-4 py-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
               style={{
@@ -1254,23 +1504,61 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                 borderColor: 'var(--border-hairline)',
               }}
             >
+              <div className="flex flex-wrap items-center gap-2">
+                {Object.keys(switchPreview).length > 0 ? (
+                  <span className="font-semibold" style={{ color: 'var(--c-warning-text)' }}>
+                    Posisi COS diubah (simulasi aliran aktif).
+                  </span>
+                ) : selectedNode ? (
+                  <>
+                    <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+                      {selectedNode.badge ? `#${selectedNode.badge} ` : ''}
+                      {selectedNode.title}
+                    </span>
+                    {selectedNode.subtitle && (
+                      <span style={{ color: 'var(--text-muted)' }}>• {selectedNode.subtitle}</span>
+                    )}
+                  </>
+                ) : null}
+              </div>
               <div className="flex items-center gap-2">
-                <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
-                  {selectedNode.badge ? `#${selectedNode.badge} ` : ''}
-                  {selectedNode.title}
-                </span>
-                {selectedNode.subtitle && (
-                  <span style={{ color: 'var(--text-muted)' }}>• {selectedNode.subtitle}</span>
+                {Object.keys(switchPreview).length > 0 && (
+                  <>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={handleSaveSwitchPreview}
+                        disabled={saving}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white cursor-pointer disabled:opacity-60"
+                        style={{ backgroundColor: 'var(--c-success)' }}
+                      >
+                        {saving ? 'Menyimpan...' : 'Simpan Posisi COS'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSwitchPreview({})}
+                      className="px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ui-hover-surface"
+                      style={{
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      Reset COS
+                    </button>
+                  </>
+                )}
+                {selectedNode && (
+                  <button
+                    type="button"
+                    onClick={() => setSelected(null)}
+                    className="text-[11px] font-semibold cursor-pointer"
+                    style={{ color: 'var(--c-primary)' }}
+                  >
+                    Tutup sorotan
+                  </button>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="text-[11px] font-semibold cursor-pointer"
-                style={{ color: 'var(--c-primary)' }}
-              >
-                Tutup sorotan
-              </button>
             </div>
           )}
         </div>
@@ -1549,6 +1837,134 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                     </div>
                   ))}
                 </div>
+
+                {/* Switch / COS positions editor */}
+                {selectedNode.kind === 'switch' && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                        Posisi Switch COS (pilih mana yang ON)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateDraftPayload((p) => ({
+                            ...p,
+                            nodes: p.nodes.map((n) =>
+                              n.id === selectedNode.id
+                                ? {
+                                    ...n,
+                                    switchPositions: [
+                                      ...(n.switchPositions || []),
+                                      {
+                                        key: String((n.switchPositions?.length || 0) + 1),
+                                        label: 'POSISI BARU',
+                                      },
+                                    ],
+                                  }
+                                : n
+                            ),
+                          }))
+                        }
+                        className="text-[11px] font-semibold cursor-pointer"
+                        style={{ color: 'var(--c-primary)' }}
+                      >
+                        + Tambah Posisi
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {(selectedNode.switchPositions || []).map((sp, idx) => {
+                        const isOffOpt = isSwitchPositionOff(sp.key, sp.label);
+                        return (
+                          <div
+                            key={`${sp.key}-${idx}`}
+                            className="p-2 rounded-xl border flex items-center gap-1.5"
+                            style={{
+                              backgroundColor: 'var(--bg-subtle)',
+                              borderColor: sp.active ? 'var(--c-primary)' : 'var(--border-hairline)',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleSelectSwitchPosition(selectedNode.id, sp.key)}
+                              className="px-2 py-1 rounded-md text-[10px] font-bold uppercase shrink-0 cursor-pointer"
+                              style={{
+                                backgroundColor: sp.active
+                                  ? isOffOpt
+                                    ? 'var(--c-error)'
+                                    : 'var(--c-success)'
+                                  : 'var(--bg-elevated)',
+                                color: sp.active ? '#ffffff' : 'var(--text-muted)',
+                              }}
+                              title="Klik untuk mengaktifkan posisi ini"
+                            >
+                              {sp.active ? (isOffOpt ? 'OFF' : 'ON') : 'OFF'}
+                            </button>
+                            <input
+                              className="scada-input w-10 px-1.5 py-1 text-[11px] font-data text-center"
+                              value={sp.key}
+                              onChange={(e) =>
+                                updateDraftPayload((p) => ({
+                                  ...p,
+                                  nodes: p.nodes.map((n) =>
+                                    n.id === selectedNode.id && n.switchPositions
+                                      ? {
+                                          ...n,
+                                          switchPositions: n.switchPositions.map((item, i) =>
+                                            i === idx ? { ...item, key: e.target.value } : item
+                                          ),
+                                        }
+                                      : n
+                                  ),
+                                }))
+                              }
+                            />
+                            <input
+                              className="scada-input flex-1 min-w-0 px-2 py-1 text-[11px]"
+                              value={sp.label}
+                              onChange={(e) =>
+                                updateDraftPayload((p) => ({
+                                  ...p,
+                                  nodes: p.nodes.map((n) =>
+                                    n.id === selectedNode.id && n.switchPositions
+                                      ? {
+                                          ...n,
+                                          switchPositions: n.switchPositions.map((item, i) =>
+                                            i === idx ? { ...item, label: e.target.value } : item
+                                          ),
+                                        }
+                                      : n
+                                  ),
+                                }))
+                              }
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDraftPayload((p) => ({
+                                  ...p,
+                                  nodes: p.nodes.map((n) =>
+                                    n.id === selectedNode.id && n.switchPositions
+                                      ? {
+                                          ...n,
+                                          switchPositions: n.switchPositions.filter((_, i) => i !== idx),
+                                        }
+                                      : n
+                                  ),
+                                }))
+                              }
+                              className="p-1 rounded cursor-pointer shrink-0"
+                              style={{ color: 'var(--c-error)' }}
+                              title="Hapus posisi"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Load items editor */}
                 {selectedNode.kind === 'loads' && (
@@ -1892,6 +2308,126 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   />
                   <span style={{ color: 'var(--text-secondary)' }}>Aktifkan animasi aliran daya</span>
                 </label>
+
+                {/* Waypoints (Titik Belok Jalur) Editor */}
+                <div
+                  className="pt-2 border-t space-y-2"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                      Titik Belok Jalur ({selectedEdge.waypoints?.length || 0})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fromN = nodeById.get(selectedEdge.from);
+                        const toN = nodeById.get(selectedEdge.to);
+                        if (!fromN || !toN) return;
+                        const pts = buildEdgePathPoints(
+                          fromN,
+                          toN,
+                          selectedEdge.fromAnchor,
+                          selectedEdge.toAnchor,
+                          selectedEdge.waypoints
+                        );
+                        const mid = getMidpoint(pts);
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id
+                              ? { ...ed, waypoints: [...(ed.waypoints || []), mid] }
+                              : ed
+                          ),
+                        }));
+                      }}
+                      className="text-[11px] font-semibold cursor-pointer"
+                      style={{ color: 'var(--c-primary)' }}
+                    >
+                      + Tambah Titik Belok
+                    </button>
+                  </div>
+                  <p className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                    Geser bulatan biru titik belok atau label jalur langsung di kanvas.
+                  </p>
+                  {(selectedEdge.waypoints || []).map((wp, idx) => (
+                    <div key={idx} className="grid grid-cols-[24px_1fr_1fr_28px] gap-1.5 items-center">
+                      <span className="text-[10px] font-data" style={{ color: 'var(--text-muted)' }}>
+                        #{idx + 1}
+                      </span>
+                      <input
+                        type="number"
+                        className="scada-input px-2 py-1 text-xs font-data"
+                        value={wp.x}
+                        onChange={(e) =>
+                          updateDraftPayload((p) => ({
+                            ...p,
+                            edges: p.edges.map((ed) => {
+                              if (ed.id !== selectedEdge.id) return ed;
+                              const next = [...(ed.waypoints || [])];
+                              next[idx] = { ...next[idx], x: Number(e.target.value) || 0 };
+                              return { ...ed, waypoints: next };
+                            }),
+                          }))
+                        }
+                      />
+                      <input
+                        type="number"
+                        className="scada-input px-2 py-1 text-xs font-data"
+                        value={wp.y}
+                        onChange={(e) =>
+                          updateDraftPayload((p) => ({
+                            ...p,
+                            edges: p.edges.map((ed) => {
+                              if (ed.id !== selectedEdge.id) return ed;
+                              const next = [...(ed.waypoints || [])];
+                              next[idx] = { ...next[idx], y: Number(e.target.value) || 0 };
+                              return { ...ed, waypoints: next };
+                            }),
+                          }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateDraftPayload((p) => ({
+                            ...p,
+                            edges: p.edges.map((ed) =>
+                              ed.id === selectedEdge.id
+                                ? {
+                                    ...ed,
+                                    waypoints: (ed.waypoints || []).filter((_, i) => i !== idx),
+                                  }
+                                : ed
+                            ),
+                          }))
+                        }
+                        className="p-1 rounded cursor-pointer"
+                        style={{ color: 'var(--c-error)' }}
+                        title="Hapus titik belok"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                  {selectedEdge.labelPos && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id ? { ...ed, labelPos: undefined } : ed
+                          ),
+                        }))
+                      }
+                      className="text-[11px] font-semibold cursor-pointer"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      Reset posisi label ke tengah jalur
+                    </button>
+                  )}
+                </div>
 
                 <button
                   type="button"

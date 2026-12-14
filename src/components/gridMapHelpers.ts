@@ -200,6 +200,124 @@ export function pointsToSvgPath(points: Array<{ x: number; y: number }>): string
   return d;
 }
 
+export function getSwitchActiveKey(
+  node: GridNode,
+  overrides: Record<string, string>
+): string | null {
+  if (node.kind !== 'switch' || !node.switchPositions || node.switchPositions.length === 0) {
+    return null;
+  }
+  if (overrides[node.id]) return overrides[node.id];
+  const active = node.switchPositions.find((p) => p.active);
+  return active ? active.key : node.switchPositions[0].key;
+}
+
+export function isSwitchPositionOff(key: string, label: string): boolean {
+  const k = key.trim().toUpperCase();
+  const l = label.trim().toUpperCase();
+  return k === '0' || l === 'OFF' || l.includes('MATI');
+}
+
+export function computeDynamicEdgeFlow(
+  edge: {
+    id: string;
+    from: string;
+    to: string;
+    animated: boolean;
+    style: 'solid' | 'dashed';
+  },
+  nodes: GridNode[],
+  overrides: Record<string, string>
+): { animated: boolean; energized: boolean; style: 'solid' | 'dashed' } {
+  const cos1Node = nodes.find((n) => n.id === 'node-cos1');
+  const cos2Node = nodes.find((n) => n.id === 'node-cos2');
+
+  // Specialized real electrical logic for Electrical Main Grid System (COS 1 + COS 2)
+  if (cos1Node && cos2Node) {
+    const c1 = getSwitchActiveKey(cos1Node, overrides) ?? 'II';
+    const c2 = getSwitchActiveKey(cos2Node, overrides) ?? 'I';
+    const c1Off = c1 === '0';
+    const c2Off = c2 === '0';
+    const mdpLive = (!c2Off && c2 === 'II') || (c2 === 'I' && !c1Off);
+
+    switch (edge.id) {
+      case 'edge-pln-cos1':
+        return {
+          animated: c1 === 'I',
+          energized: c1 === 'I',
+          style: c1 === 'I' ? 'solid' : 'dashed',
+        };
+      case 'edge-inv-brk':
+      case 'edge-brk-mccb':
+      case 'edge-mccb-cos1':
+        return {
+          animated: c1 === 'II',
+          energized: c1 === 'II',
+          style: c1 === 'II' ? 'solid' : 'dashed',
+        };
+      case 'edge-cos1-cos2':
+        return {
+          animated: !c1Off && c2 === 'I',
+          energized: !c1Off && c2 === 'I',
+          style: !c1Off && c2 === 'I' ? 'solid' : 'dashed',
+        };
+      case 'edge-genset-cos2':
+        return {
+          animated: c2 === 'II',
+          energized: c2 === 'II',
+          style: c2 === 'II' ? 'solid' : 'dashed',
+        };
+      case 'edge-cos2-mdp':
+      case 'edge-mdp-loads':
+        return {
+          animated: mdpLive,
+          energized: mdpLive,
+          style: mdpLive ? 'solid' : 'dashed',
+        };
+      default:
+        return { animated: edge.animated, energized: true, style: edge.style };
+    }
+  }
+
+  // Generic switch logic for custom maps
+  const fromNode = nodes.find((n) => n.id === edge.from);
+  if (fromNode && fromNode.kind === 'switch') {
+    const activeKey = getSwitchActiveKey(fromNode, overrides);
+    const activePos = fromNode.switchPositions?.find((p) => p.key === activeKey);
+    if (activePos && isSwitchPositionOff(activePos.key, activePos.label)) {
+      return { animated: false, energized: false, style: 'dashed' };
+    }
+  }
+
+  return { animated: edge.animated, energized: true, style: edge.style };
+}
+
+export function getActiveSupplyStatus(
+  nodes: GridNode[],
+  overrides: Record<string, string>
+): { label: string; tone: GridTone } | null {
+  const cos1Node = nodes.find((n) => n.id === 'node-cos1');
+  const cos2Node = nodes.find((n) => n.id === 'node-cos2');
+  if (!cos1Node || !cos2Node) return null;
+
+  const c1 = getSwitchActiveKey(cos1Node, overrides) ?? 'II';
+  const c2 = getSwitchActiveKey(cos2Node, overrides) ?? 'I';
+
+  if (c2 === '0') {
+    return { label: 'Suplai MDP: OFF (COS 2 Terputus)', tone: 'red' };
+  }
+  if (c2 === 'II') {
+    return { label: 'Suplai MDP: GENSET Cadangan (COS 2 = II)', tone: 'amber' };
+  }
+  if (c1 === '0') {
+    return { label: 'Suplai MDP: OFF (COS 1 Terputus)', tone: 'red' };
+  }
+  if (c1 === 'I') {
+    return { label: 'Suplai MDP: PLN Langsung / Bypass (COS 1 = I)', tone: 'amber' };
+  }
+  return { label: 'Suplai MDP: PLTS Hybrid Normal (COS 1 = II · COS 2 = I)', tone: 'emerald' };
+}
+
 export function getMidpoint(points: Array<{ x: number; y: number }>): { x: number; y: number } {
   if (points.length === 0) return { x: 0, y: 0 };
   if (points.length === 1) return points[0];
