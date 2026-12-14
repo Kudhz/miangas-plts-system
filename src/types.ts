@@ -36,9 +36,10 @@ export interface EnergyReportRow {
   day: number;
   productionKwh: number;
   consumptionKwh: number;
-  peakLoadW: number;
+  peakLoadW: number | null;
+  peakLoadTime?: string | null;
   peakPvW: number | null;
-  peakSource: 'actual_intraday' | 'estimated_avg';
+  peakSource: 'actual_intraday' | 'unavailable';
   chargeKwh: number;
   dischargeKwh: number;
   gridExportKwh: number;
@@ -57,7 +58,9 @@ export interface EnergyReportResponse {
     consumptionKwh: number;
     chargeKwh: number;
     dischargeKwh: number;
-    maxPeakLoadW: number;
+    maxPeakLoadW: number | null;
+    maxPeakLoadDate?: string | null;
+    maxPeakLoadTime?: string | null;
     avgDailyKwh: number;
   };
   rows: EnergyReportRow[];
@@ -66,6 +69,7 @@ export interface EnergyReportResponse {
 export interface IntradayResponse {
   date: string;
   peakLoadW: number;
+  peakLoadTime?: string | null;
   peakPvW: number;
   avgLoadW: number;
   points: Array<{

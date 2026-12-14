@@ -769,13 +769,14 @@ app.get('/api/reports/export', async (req, res) => {
         label: string;
         productionKwh: number;
         consumptionKwh: number;
-        peakLoadW: number;
+        peakLoadW: number | null;
+        peakLoadTime?: string | null;
         peakSource: string;
         chargeKwh: number;
         dischargeKwh: number;
         fullPowerHours: number;
       }>;
-      totals: Record<string, number>;
+      totals: Record<string, unknown>;
     };
 
     const fileBase = `laporan-energi-${stationName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${period}-${year}${period === 'daily' ? `-${String(month).padStart(2, '0')}` : ''}`;
@@ -791,8 +792,8 @@ app.get('/api/reports/export', async (req, res) => {
       'Periode',
       'Produksi PV (kWh)',
       'Pemakaian / Konsumsi (kWh)',
-      'Beban Puncak (W)',
-      'Sumber Beban Puncak',
+      'Beban Puncak Maks (W)',
+      'Waktu Puncak',
       'Charge Baterai (kWh)',
       'Discharge Baterai (kWh)',
       'Full Power Hours (h)',
@@ -803,8 +804,8 @@ app.get('/api/reports/export', async (req, res) => {
         r.label,
         r.productionKwh,
         r.consumptionKwh,
-        r.peakLoadW,
-        r.peakSource === 'actual_intraday' ? 'Aktual Intraday' : 'Estimasi Rata-rata',
+        r.peakLoadW !== null ? r.peakLoadW : '-',
+        r.peakLoadTime ?? '-',
         r.chargeKwh,
         r.dischargeKwh,
         r.fullPowerHours,

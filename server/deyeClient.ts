@@ -436,6 +436,7 @@ export class DeyeCloudClient {
       return hit.data as {
         date: string;
         peakLoadW: number;
+        peakLoadTime: string | null;
         peakPvW: number;
         avgLoadW: number;
         points: Array<{
@@ -488,14 +489,24 @@ export class DeyeCloudClient {
       };
     });
 
-    const peakLoadW = points.length ? Math.max(...points.map((p) => p.loadW)) : 0;
-    const peakPvW = points.length ? Math.max(...points.map((p) => p.pvW)) : 0;
+    let peakLoadW = 0;
+    let peakLoadTime: string | null = null;
+    let peakPvW = 0;
+    for (const p of points) {
+      if (p.loadW > peakLoadW || (peakLoadTime === null && points.length > 0)) {
+        peakLoadW = p.loadW;
+        peakLoadTime = p.time;
+      }
+      if (p.pvW > peakPvW) {
+        peakPvW = p.pvW;
+      }
+    }
     const avgLoadW = points.length
       ? Math.round(points.reduce((a, b) => a + b.loadW, 0) / points.length)
       : 0;
 
-    const result = { date: dateStr, peakLoadW, peakPvW, avgLoadW, points };
-    this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 180_000 });
+    const result = { date: dateStr, peakLoadW, peakLoadTime, peakPvW, avgLoadW, points };
+    this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 600_000 });
     return result;
   }
 
@@ -552,68 +563,127 @@ export class DeyeCloudClient {
 
     const rawItems = res.stationDataItems ?? [];
 
-    // Enrich daily rows with actual peak load from intraday (capped to last 7 days to preserve API quota)
-    const rows = await Promise.all(
-      rawItems.map(async (it, idx) => {
-        const mm = String(it.month).padStart(2, '0');
-        const dd = String(it.day).padStart(2, '0');
-        const label = period === 'daily' ? `${it.year}-${mm}-${dd}` : `${it.year}-${mm}`;
-        const productionKwh = Number(it.generationValue ?? 0);
-        const consumptionKwh = Number(it.consumptionValue ?? 0);
-        const chargeKwh = Number(it.chargeValue ?? 0);
-        const dischargeKwh = Number(it.dischargeValue ?? 0);
-        const gridExportKwh = Number(it.gridValue ?? 0);
-        const gridImportKwh = Number(it.purchaseValue ?? 0);
-        const fullPowerHours = Number(it.fullPowerHours ?? 0);
+    // Fetch actual peak load (MAX W) from 5-min intraday data in controlled batches (never average!)
+    const rows: Array<{
+      label: string;
+      year: number;
+      month: number;
+      day: number;
+      productionKwh: number;
+      consumptionKwh: number;
+      peakLoadW: number | null;
+      peakLoadTime: string | null;
+      peakPvW: number | null;
+      peakSource: 'actual_intraday' | 'unavailable';
+      chargeKwh: number;
+      dischargeKwh: number;
+      gridExportKwh: number;
+      gridImportKwh: number;
+      fullPowerHours: number;
+    }> = [];
 
-        let peakLoadW: number | null = null;
-        let peakPvW: number | null = null;
-        let peakSource: 'actual_intraday' | 'estimated_avg' = 'estimated_avg';
+    const BATCH_SIZE = 6;
+    for (let start = 0; start < rawItems.length; start += BATCH_SIZE) {
+      const slice = rawItems.slice(start, start + BATCH_SIZE);
+      const batchRows = await Promise.all(
+        slice.map(async (it, localIdx) => {
+          const idx = start + localIdx;
+          const mm = String(it.month).padStart(2, '0');
+          const dd = String(it.day).padStart(2, '0');
+          const label = period === 'daily' ? `${it.year}-${mm}-${dd}` : `${it.year}-${mm}`;
+          const productionKwh = Number(it.generationValue ?? 0);
+          const consumptionKwh = Number(it.consumptionValue ?? 0);
+          const chargeKwh = Number(it.chargeValue ?? 0);
+          const dischargeKwh = Number(it.dischargeValue ?? 0);
+          const gridExportKwh = Number(it.gridValue ?? 0);
+          const gridImportKwh = Number(it.purchaseValue ?? 0);
+          const fullPowerHours = Number(it.fullPowerHours ?? 0);
 
-        if (period === 'daily' && idx >= rawItems.length - 7) {
-          try {
-            const intra = await this.getIntradayPoints(stationId, label);
-            if (intra.points.length > 0) {
-              peakLoadW = intra.peakLoadW;
-              peakPvW = intra.peakPvW;
-              peakSource = 'actual_intraday';
+          let peakLoadW: number | null = null;
+          let peakLoadTime: string | null = null;
+          let peakPvW: number | null = null;
+          let peakSource: 'actual_intraday' | 'unavailable' = 'unavailable';
+
+          if (period === 'daily') {
+            try {
+              const intra = await this.getIntradayPoints(stationId, label);
+              if (intra.points.length > 0) {
+                peakLoadW = intra.peakLoadW;
+                peakLoadTime = intra.peakLoadTime;
+                peakPvW = intra.peakPvW;
+                peakSource = 'actual_intraday';
+              }
+            } catch {
+              // Keep unavailable instead of fabricating an average
             }
-          } catch {
-            // fallback to estimate below
+          } else if (idx >= rawItems.length - 2) {
+            // For the latest 2 months in monthly view, compute actual monthly MAX from daily report
+            try {
+              const dailyRep = (await this.getEnergyReport(
+                stationId,
+                'daily',
+                it.year,
+                it.month
+              )) as {
+                totals: {
+                  maxPeakLoadW: number | null;
+                  maxPeakLoadDate?: string | null;
+                  maxPeakLoadTime?: string | null;
+                };
+              };
+              if (dailyRep.totals.maxPeakLoadW !== null) {
+                peakLoadW = dailyRep.totals.maxPeakLoadW;
+                peakLoadTime = dailyRep.totals.maxPeakLoadDate
+                  ? `${dailyRep.totals.maxPeakLoadDate.slice(8)} ${dailyRep.totals.maxPeakLoadTime ?? ''}`.trim()
+                  : dailyRep.totals.maxPeakLoadTime ?? null;
+                peakSource = 'actual_intraday';
+              }
+            } catch {
+              // Keep unavailable
+            }
           }
-        }
 
-        if (peakLoadW === null) {
-          // Estimasi rata-rata beban (Wh / jam operasi) jika intraday tidak tersedia
-          const hours = period === 'daily' ? 24 : 24 * 30;
-          peakLoadW = Math.round((consumptionKwh * 1000) / hours);
-        }
+          return {
+            label,
+            year: it.year,
+            month: it.month,
+            day: it.day,
+            productionKwh: Number(productionKwh.toFixed(2)),
+            consumptionKwh: Number(consumptionKwh.toFixed(2)),
+            peakLoadW,
+            peakLoadTime,
+            peakPvW,
+            peakSource,
+            chargeKwh: Number(chargeKwh.toFixed(2)),
+            dischargeKwh: Number(dischargeKwh.toFixed(2)),
+            gridExportKwh: Number(gridExportKwh.toFixed(2)),
+            gridImportKwh: Number(gridImportKwh.toFixed(2)),
+            fullPowerHours: Number(fullPowerHours.toFixed(2)),
+          };
+        })
+      );
+      rows.push(...batchRows);
+    }
 
-        return {
-          label,
-          year: it.year,
-          month: it.month,
-          day: it.day,
-          productionKwh: Number(productionKwh.toFixed(2)),
-          consumptionKwh: Number(consumptionKwh.toFixed(2)),
-          peakLoadW,
-          peakPvW,
-          peakSource,
-          chargeKwh: Number(chargeKwh.toFixed(2)),
-          dischargeKwh: Number(dischargeKwh.toFixed(2)),
-          gridExportKwh: Number(gridExportKwh.toFixed(2)),
-          gridImportKwh: Number(gridImportKwh.toFixed(2)),
-          fullPowerHours: Number(fullPowerHours.toFixed(2)),
-        };
-      })
-    );
+    let maxPeakLoadW: number | null = null;
+    let maxPeakLoadDate: string | null = null;
+    let maxPeakLoadTime: string | null = null;
+    for (const r of rows) {
+      if (r.peakLoadW !== null && (maxPeakLoadW === null || r.peakLoadW > maxPeakLoadW)) {
+        maxPeakLoadW = r.peakLoadW;
+        maxPeakLoadDate = r.label;
+        maxPeakLoadTime = r.peakLoadTime;
+      }
+    }
 
     const totals = {
       productionKwh: Number(rows.reduce((a, r) => a + r.productionKwh, 0).toFixed(2)),
       consumptionKwh: Number(rows.reduce((a, r) => a + r.consumptionKwh, 0).toFixed(2)),
       chargeKwh: Number(rows.reduce((a, r) => a + r.chargeKwh, 0).toFixed(2)),
       dischargeKwh: Number(rows.reduce((a, r) => a + r.dischargeKwh, 0).toFixed(2)),
-      maxPeakLoadW: rows.length ? Math.max(...rows.map((r) => r.peakLoadW)) : 0,
+      maxPeakLoadW,
+      maxPeakLoadDate,
+      maxPeakLoadTime,
       avgDailyKwh: rows.length
         ? Number((rows.reduce((a, r) => a + r.productionKwh, 0) / rows.length).toFixed(2))
         : 0,
@@ -629,7 +699,7 @@ export class DeyeCloudClient {
       rows,
     };
 
-    this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 180_000 });
+    this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 600_000 });
     return result;
   }
 }

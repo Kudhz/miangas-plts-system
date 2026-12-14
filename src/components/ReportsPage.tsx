@@ -277,7 +277,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
           <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Beban Puncak
+                Beban Puncak (Maks)
               </span>
               <div
                 className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
@@ -287,11 +287,13 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
               </div>
             </div>
             <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
-              {Math.max(report.totals.maxPeakLoadW, intraday?.peakLoadW ?? 0).toLocaleString('id-ID')}{' '}
+              {Math.max(report.totals.maxPeakLoadW ?? 0, intraday?.peakLoadW ?? 0).toLocaleString('id-ID')}{' '}
               <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>W</span>
             </div>
             <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] font-data truncate" style={{ color: 'var(--text-muted)' }}>
-              Intraday: {intraday?.peakLoadW ?? 0} W
+              {report.totals.maxPeakLoadDate
+                ? `${report.totals.maxPeakLoadDate}${report.totals.maxPeakLoadTime ? ` · ${report.totals.maxPeakLoadTime}` : ''}`
+                : `Intraday: ${intraday?.peakLoadW ?? 0} W`}
             </div>
           </div>
 
@@ -448,19 +450,23 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
                       {r.consumptionKwh.toFixed(2)}
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
-                        {r.peakLoadW.toLocaleString('id-ID')} W
-                      </span>
-                      <span
-                        className="ml-2 text-[10px] font-sans font-bold px-2 py-0.5 rounded-full"
-                        style={
-                          r.peakSource === 'actual_intraday'
-                            ? { backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }
-                            : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }
-                        }
-                      >
-                        {r.peakSource === 'actual_intraday' ? 'Aktual' : 'Est. Avg'}
-                      </span>
+                      {r.peakLoadW !== null ? (
+                        <>
+                          <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+                            {r.peakLoadW.toLocaleString('id-ID')} W
+                          </span>
+                          <span
+                            className="ml-2 text-[10px] font-sans font-bold px-2 py-0.5 rounded-full"
+                            style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning-text)' }}
+                          >
+                            {r.peakLoadTime ? `Maks ${r.peakLoadTime}` : 'Maks'}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-xs font-sans" style={{ color: 'var(--text-muted)' }}>
+                          —
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-3.5" style={{ color: 'var(--c-secondary)' }}>
                       {r.chargeKwh.toFixed(2)}
