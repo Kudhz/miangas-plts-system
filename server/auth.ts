@@ -1,15 +1,33 @@
 import crypto from 'crypto';
 
+export type UserRole = 'admin' | 'operator' | 'viewer';
+
 export interface AuthUser {
   id: string;
   username: string;
   displayName: string;
-  role: 'admin' | 'operator' | 'viewer';
+  role: UserRole;
 }
 
-export interface StoredUser extends AuthUser {
-  passwordHash: string;
+export interface UserProfile extends AuthUser {
+  email: string;
+  phone: string;
+  jobTitle: string;
+  department: string;
+  bio: string;
+  avatarUrl: string;
+  isActive: boolean;
   createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredUser extends UserProfile {
+  passwordHash: string;
+}
+
+export function toPublicUser(u: StoredUser): UserProfile {
+  const { passwordHash: _ignored, ...profile } = u;
+  return profile;
 }
 
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari

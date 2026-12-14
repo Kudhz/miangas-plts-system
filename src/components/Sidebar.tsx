@@ -6,17 +6,20 @@ import {
   Sliders,
   ClipboardList,
   Server,
+  Users,
+  UserCog,
   Zap,
   X,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
-import type { NavPage } from '../types';
+import type { NavPage, UserRole } from '../types';
 
 interface SidebarProps {
   active: NavPage;
   onSelect: (page: NavPage) => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  userRole?: UserRole;
   stationName?: string;
   inverterSn?: string | null;
   online?: boolean;
@@ -38,9 +41,12 @@ const OPS_MENU: Array<{
   id: NavPage;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  adminOnly?: boolean;
 }> = [
   { id: 'crm', label: 'CRM & Maintenance', icon: ClipboardList },
   { id: 'system', label: 'API & System', icon: Server },
+  { id: 'users', label: 'Manajemen User', icon: Users, adminOnly: true },
+  { id: 'settings', label: 'Pengaturan Akun', icon: UserCog },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -48,7 +54,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelect,
   mobileOpen,
   onCloseMobile,
-  stationName,
+  userRole,
+  stationName: _stationName,
   inverterSn,
   online,
   rawCount,
@@ -164,7 +171,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             Operasional & Akses
           </div>
           <div className="space-y-1">
-            {OPS_MENU.map((item) => renderItem(item))}
+            {OPS_MENU.filter((item) => !item.adminOnly || userRole === 'admin').map((item) =>
+              renderItem(item)
+            )}
           </div>
         </div>
       </nav>

@@ -20,6 +20,9 @@ import { DiagnosticsPage } from './components/DiagnosticsPage';
 import { ControlPage } from './components/ControlPage';
 import { CrmPage } from './components/CrmPage';
 import { SystemPage } from './components/SystemPage';
+import { AdminUsersPage } from './components/AdminUsersPage';
+import { UserSettingsPage } from './components/UserSettingsPage';
+import { UserAvatar } from './components/UserAvatar';
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadSavedTheme());
@@ -126,6 +129,19 @@ export function App() {
       setPage('crm');
     } else if (q.includes('api') || q.includes('token') || q.includes('cache')) {
       setPage('system');
+    } else if (
+      authUser.role === 'admin' &&
+      (q.includes('user') || q.includes('admin') || q.includes('akun'))
+    ) {
+      setPage('users');
+    } else if (
+      q.includes('profil') ||
+      q.includes('foto') ||
+      q.includes('password') ||
+      q.includes('hp') ||
+      q.includes('email')
+    ) {
+      setPage('settings');
     } else {
       setPage('overview');
     }
@@ -133,7 +149,6 @@ export function App() {
 
   const inverterDevice = overview?.devices.find((d) => d.deviceType === 'INVERTER');
   const isOnline = inverterDevice?.connectStatus === 1;
-  const initials = authUser.username.slice(0, 2).toUpperCase();
 
   return (
     <div
@@ -145,6 +160,7 @@ export function App() {
         onSelect={setPage}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
+        userRole={authUser.role}
         stationName={overview?.station?.name}
         inverterSn={overview?.inverterSn}
         online={isOnline}
@@ -264,17 +280,20 @@ export function App() {
               <span className="hidden sm:inline">Export Laporan</span>
             </button>
 
-            <div
-              title={`${authUser.displayName} (@${authUser.username})`}
-              className="h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-              style={{
-                backgroundColor: 'var(--bg-hero)',
-                color: 'var(--c-primary)',
-                border: '1px solid var(--bg-hero-border)',
-              }}
+            <button
+              type="button"
+              onClick={() => setPage('settings')}
+              title={`${authUser.displayName} (@${authUser.username}) — Pengaturan Akun`}
+              aria-label="Profil dan pengaturan akun"
+              className="rounded-full cursor-pointer transition-transform hover:scale-105"
             >
-              {initials}
-            </div>
+              <UserAvatar
+                name={authUser.displayName}
+                username={authUser.username}
+                avatarUrl={authUser.avatarUrl}
+                size="md"
+              />
+            </button>
 
             <button
               type="button"
@@ -307,7 +326,7 @@ export function App() {
             </div>
           )}
 
-          {loading && !overview ? (
+          {loading && !overview && page !== 'users' && page !== 'settings' ? (
             <DashboardSkeleton />
           ) : (
             <div key={page} className="fade-enter">
@@ -319,6 +338,18 @@ export function App() {
               {page === 'control' && <ControlPage inverterSn={overview?.inverterSn ?? null} />}
               {page === 'crm' && <CrmPage />}
               {page === 'system' && <SystemPage onForceRefresh={() => fetchOverview(true)} />}
+              {page === 'users' && (
+                <AdminUsersPage
+                  currentUser={authUser}
+                  onCurrentUserUpdated={(updated) => setAuthUser(updated)}
+                />
+              )}
+              {page === 'settings' && (
+                <UserSettingsPage
+                  user={authUser}
+                  onUserUpdated={(updated) => setAuthUser(updated)}
+                />
+              )}
             </div>
           )}
         </main>

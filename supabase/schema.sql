@@ -6,8 +6,16 @@ create table if not exists public.plts_users (
   username text unique not null,
   display_name text not null default 'Operator PLTS',
   role text not null default 'operator' check (role in ('admin', 'operator', 'viewer')),
+  email text not null default '',
+  phone text not null default '',
+  job_title text not null default '',
+  department text not null default '',
+  bio text not null default '',
+  avatar_url text not null default '',
+  is_active boolean not null default true,
   password_hash text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create table if not exists public.plts_tickets (

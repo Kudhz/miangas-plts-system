@@ -9,7 +9,9 @@ import {
   verifyPassword,
   signSessionToken,
   verifySessionToken,
+  toPublicUser,
   type AuthUser,
+  type UserRole,
 } from './auth.js';
 
 interface AuthedRequest extends Request {
@@ -20,7 +22,7 @@ const app = express();
 const PORT = Number(process.env.PORT ?? 5001);
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 const deye = new DeyeCloudClient({
   baseUrl: process.env.DEYE_BASE_URL ?? 'https://eu1-developer.deyecloud.com/v1.0',
@@ -73,6 +75,10 @@ app.post('/api/auth/login', async (req, res) => {
       res.status(401).json({ ok: false, error: 'Username atau password salah.' });
       return;
     }
+    if (!stored.isActive) {
+      res.status(403).json({ ok: false, error: 'Akun Anda sedang dinonaktifkan oleh admin.' });
+      return;
+    }
     const authUser: AuthUser = {
       id: stored.id,
       username: stored.username,
@@ -80,7 +86,7 @@ app.post('/api/auth/login', async (req, res) => {
       role: stored.role,
     };
     const token = signSessionToken(authUser);
-    res.json({ ok: true, token, user: authUser });
+    res.json({ ok: true, token, user: toPublicUser(stored) });
   } catch (err) {
     res.status(500).json({
       ok: false,
@@ -89,8 +95,92 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
-  res.json({ ok: true, user: req.user, supabaseConnected: isSupabaseEnabled });
+app.get('/api/auth/me', requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    const fresh = await users.findById(req.user!.id);
+    if (!fresh || !fresh.isActive) {
+      res.status(401).json({ ok: false, error: 'Akun tidak ditemukan atau telah dinonaktifkan.' });
+      return;
+    }
+    res.json({ ok: true, user: toPublicUser(fresh), supabaseConnected: isSupabaseEnabled });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal memuat profil user.',
+    });
+  }
+});
+
+app.patch('/api/auth/profile', requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    const current = await users.findById(req.user!.id);
+    if (!current) {
+      res.status(404).json({ ok: false, error: 'User tidak ditemukan.' });
+      return;
+    }
+    const {
+      displayName,
+      email,
+      phone,
+      jobTitle,
+      department,
+      bio,
+      avatarUrl,
+      currentPassword,
+      newPassword,
+    } = req.body as {
+      displayName?: string;
+      email?: string;
+      phone?: string;
+      jobTitle?: string;
+      department?: string;
+      bio?: string;
+      avatarUrl?: string;
+      currentPassword?: string;
+      newPassword?: string;
+    };
+
+    if (avatarUrl && avatarUrl.length > 500_000) {
+      res.status(400).json({ ok: false, error: 'Ukuran foto terlalu besar (maks 350 KB setelah kompresi).' });
+      return;
+    }
+
+    let passwordToUpdate: string | undefined;
+    if (newPassword !== undefined && newPassword !== '') {
+      if (newPassword.length < 6) {
+        res.status(400).json({ ok: false, error: 'Password baru minimal 6 karakter.' });
+        return;
+      }
+      if (!currentPassword || !verifyPassword(currentPassword, current.passwordHash)) {
+        res.status(400).json({ ok: false, error: 'Password saat ini tidak cocok.' });
+        return;
+      }
+      passwordToUpdate = newPassword;
+    }
+
+    const updated = await users.updateUser(current.id, {
+      displayName: displayName !== undefined ? displayName || current.username : undefined,
+      email,
+      phone,
+      jobTitle,
+      department,
+      bio,
+      avatarUrl,
+      password: passwordToUpdate,
+    });
+
+    if (!updated) {
+      res.status(404).json({ ok: false, error: 'Gagal memperbarui profil.' });
+      return;
+    }
+
+    res.json({ ok: true, user: toPublicUser(updated) });
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal memperbarui profil.',
+    });
+  }
 });
 
 app.get('/api/auth/users', requireAuth, async (req: AuthedRequest, res) => {
@@ -112,34 +202,138 @@ app.post('/api/auth/users', requireAuth, async (req: AuthedRequest, res) => {
     return;
   }
   try {
-    const { username, displayName, role, password } = req.body as {
+    const {
+      username,
+      displayName,
+      role,
+      password,
+      email,
+      phone,
+      jobTitle,
+      department,
+      bio,
+      avatarUrl,
+      isActive,
+    } = req.body as {
       username?: string;
       displayName?: string;
-      role?: 'admin' | 'operator' | 'viewer';
+      role?: UserRole;
       password?: string;
+      email?: string;
+      phone?: string;
+      jobTitle?: string;
+      department?: string;
+      bio?: string;
+      avatarUrl?: string;
+      isActive?: boolean;
     };
-    if (!username || !password || password.length < 6) {
-      res.status(400).json({ ok: false, error: 'Username wajib dan password minimal 6 karakter.' });
+
+    const cleanUsername = (username ?? '').trim().toLowerCase();
+    if (!cleanUsername || !/^[a-z0-9._-]{3,32}$/.test(cleanUsername)) {
+      res.status(400).json({
+        ok: false,
+        error: 'Username wajib 3-32 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).',
+      });
+      return;
+    }
+    if (!password || password.length < 6) {
+      res.status(400).json({ ok: false, error: 'Password minimal 6 karakter.' });
       return;
     }
     const created = await users.createUser({
-      username,
-      displayName: displayName || username,
+      username: cleanUsername,
+      displayName: displayName || cleanUsername,
       role: role || 'operator',
       password,
+      email,
+      phone,
+      jobTitle,
+      department,
+      bio,
+      avatarUrl,
+      isActive: isActive !== false,
     });
     res.status(201).json({
       ok: true,
-      user: {
-        id: created.id,
-        username: created.username,
-        displayName: created.displayName,
-        role: created.role,
-        createdAt: created.createdAt,
-      },
+      user: toPublicUser(created),
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal membuat user' });
+    const msg = err instanceof Error ? err.message : 'Gagal membuat user';
+    res.status(400).json({
+      ok: false,
+      error: msg.includes('23505') ? 'Username sudah digunakan.' : msg,
+    });
+  }
+});
+
+app.patch('/api/auth/users/:id', requireAuth, async (req: AuthedRequest, res) => {
+  if (req.user?.role !== 'admin') {
+    res.status(403).json({ ok: false, error: 'Khusus admin.' });
+    return;
+  }
+  try {
+    const targetId = String(req.params.id);
+    const {
+      displayName,
+      role,
+      email,
+      phone,
+      jobTitle,
+      department,
+      bio,
+      avatarUrl,
+      isActive,
+      password,
+    } = req.body as {
+      displayName?: string;
+      role?: UserRole;
+      email?: string;
+      phone?: string;
+      jobTitle?: string;
+      department?: string;
+      bio?: string;
+      avatarUrl?: string;
+      isActive?: boolean;
+      password?: string;
+    };
+
+    if (targetId === req.user.id) {
+      if (role && role !== 'admin') {
+        res.status(400).json({ ok: false, error: 'Tidak dapat menurunkan role akun admin sendiri.' });
+        return;
+      }
+      if (isActive === false) {
+        res.status(400).json({ ok: false, error: 'Tidak dapat menonaktifkan akun sendiri.' });
+        return;
+      }
+    }
+
+    if (password !== undefined && password !== '' && password.length < 6) {
+      res.status(400).json({ ok: false, error: 'Password baru minimal 6 karakter.' });
+      return;
+    }
+
+    const updated = await users.updateUser(targetId, {
+      displayName,
+      role,
+      email,
+      phone,
+      jobTitle,
+      department,
+      bio,
+      avatarUrl,
+      isActive,
+      password: password || undefined,
+    });
+
+    if (!updated) {
+      res.status(404).json({ ok: false, error: 'User tidak ditemukan.' });
+      return;
+    }
+
+    res.json({ ok: true, user: toPublicUser(updated) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal mengubah user' });
   }
 });
 

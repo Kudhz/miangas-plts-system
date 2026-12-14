@@ -1,4 +1,30 @@
-export type NavPage = 'overview' | 'reports' | 'diagnostics' | 'control' | 'crm' | 'system';
+export type NavPage =
+  | 'overview'
+  | 'reports'
+  | 'diagnostics'
+  | 'control'
+  | 'crm'
+  | 'system'
+  | 'users'
+  | 'settings';
+
+export type UserRole = 'admin' | 'operator' | 'viewer';
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  role: UserRole;
+  email: string;
+  phone: string;
+  jobTitle: string;
+  department: string;
+  bio: string;
+  avatarUrl: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type ThemeMode = 'light' | 'dark';
 

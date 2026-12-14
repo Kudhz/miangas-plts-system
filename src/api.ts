@@ -7,14 +7,11 @@ import type {
   MaintenanceTicket,
   OverviewResponse,
   SiteContact,
+  UserProfile,
+  UserRole,
 } from './types';
 
-export interface AuthUser {
-  id: string;
-  username: string;
-  displayName: string;
-  role: 'admin' | 'operator' | 'viewer';
-}
+export type AuthUser = UserProfile;
 
 const TOKEN_STORAGE_KEY = 'miangas-plts-auth-token';
 
@@ -78,7 +75,64 @@ export const api = {
   logout: () => {
     setAuthToken(null);
   },
-  me: () => request<{ ok: boolean; user: AuthUser; supabaseConnected: boolean }>('/api/auth/me'),
+  me: () => request<{ ok: boolean; user: UserProfile; supabaseConnected: boolean }>('/api/auth/me'),
+  updateProfile: (patch: {
+    displayName?: string;
+    email?: string;
+    phone?: string;
+    jobTitle?: string;
+    department?: string;
+    bio?: string;
+    avatarUrl?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }) =>
+    request<{ ok: boolean; user: UserProfile }>('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  getUsers: () =>
+    request<{ ok: boolean; users: UserProfile[]; storage: 'supabase' | 'local' }>('/api/auth/users'),
+  createUser: (body: {
+    username: string;
+    displayName: string;
+    role: UserRole;
+    password: string;
+    email?: string;
+    phone?: string;
+    jobTitle?: string;
+    department?: string;
+    bio?: string;
+    avatarUrl?: string;
+    isActive?: boolean;
+  }) =>
+    request<{ ok: boolean; user: UserProfile }>('/api/auth/users', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateUser: (
+    id: string,
+    patch: {
+      displayName?: string;
+      role?: UserRole;
+      email?: string;
+      phone?: string;
+      jobTitle?: string;
+      department?: string;
+      bio?: string;
+      avatarUrl?: string;
+      isActive?: boolean;
+      password?: string;
+    }
+  ) =>
+    request<{ ok: boolean; user: UserProfile }>(`/api/auth/users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteUser: (id: string) =>
+    request<{ ok: boolean }>(`/api/auth/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
   getOverview: (refresh = false) =>
     request<OverviewResponse>(`/api/overview${refresh ? '?refresh=1' : ''}`),
   getStatus: () => request<ApiStatusResponse>('/api/status'),
