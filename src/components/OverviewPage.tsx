@@ -112,131 +112,131 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ data, theme, onNavig
         </div>
       </section>
 
-      {/* 4 KPI Stat Cards (Exact KawanCPNS Minimal v7.3.0 Proportions) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+      {/* 4 KPI Stat Cards (Compact 2x2 on mobile, 4-col on desktop) */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-5">
         {/* Card 1: Produksi PV */}
-        <div className="scada-panel p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-              Produksi PV Hari Ini
+        <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
+              Produksi PV
             </span>
             <div
-              className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
+              className="h-7 w-7 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
               style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}
             >
-              <Sun className="h-5 w-5" />
+              <Sun className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl sm:text-[26px] font-bold font-data" style={{ color: 'var(--text-primary)' }}>
+          <div className="mt-2 sm:mt-3 text-lg sm:text-[26px] font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
             {summary.dailyProductionKwh.toFixed(2)}{' '}
-            <span className="text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[11px] sm:text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
               kWh
             </span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs">
+          <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-1 sm:gap-2 text-[10px] sm:text-xs">
             <span
-              className="px-2 py-0.5 rounded-md font-bold text-[11px]"
+              className="px-1.5 sm:px-2 py-0.5 rounded-md font-bold text-[10px] sm:text-[11px]"
               style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}
             >
               {summary.generationPowerW} W live
             </span>
-            <span className="font-data text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <span className="font-data text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
               Total {summary.totalProductionKwh.toLocaleString('id-ID')} kWh
             </span>
           </div>
         </div>
 
         {/* Card 2: Pemakaian Beban */}
-        <div className="scada-panel p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-              Pemakaian Beban Aktif
+        <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
+              Beban Aktif
             </span>
             <div
-              className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
+              className="h-7 w-7 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
               style={{ backgroundColor: 'var(--c-info-bg)', color: 'var(--c-info)' }}
             >
-              <Zap className="h-5 w-5" />
+              <Zap className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl sm:text-[26px] font-bold font-data" style={{ color: 'var(--text-primary)' }}>
+          <div className="mt-2 sm:mt-3 text-lg sm:text-[26px] font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
             {summary.consumptionPowerW.toLocaleString('id-ID')}{' '}
-            <span className="text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[11px] sm:text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
               W
             </span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs">
+          <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-1 sm:gap-2 text-[10px] sm:text-xs">
             <span
-              className="px-2 py-0.5 rounded-md font-bold text-[11px]"
+              className="px-1.5 sm:px-2 py-0.5 rounded-md font-bold text-[10px] sm:text-[11px]"
               style={{ backgroundColor: 'var(--c-info-bg)', color: 'var(--c-info)' }}
             >
               {summary.dailyConsumptionKwh.toFixed(2)} kWh
             </span>
-            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              Konsumsi hari ini
+            <span className="text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+              Hari ini
             </span>
           </div>
         </div>
 
         {/* Card 3: Baterai & BMS */}
-        <div className="scada-panel p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+        <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
               Baterai & BMS
             </span>
             <div
-              className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
+              className="h-7 w-7 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
               style={{ backgroundColor: 'var(--c-secondary-bg)', color: 'var(--c-secondary)' }}
             >
-              <BatteryCharging className="h-5 w-5" />
+              <BatteryCharging className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl sm:text-[26px] font-bold font-data" style={{ color: 'var(--text-primary)' }}>
+          <div className="mt-2 sm:mt-3 text-lg sm:text-[26px] font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
             {battery.soc}%{' '}
-            <span className="text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[11px] sm:text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
               / 100
             </span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs">
+          <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-1 sm:gap-2 text-[10px] sm:text-xs">
             <span
-              className="px-2 py-0.5 rounded-md font-bold text-[11px] font-data"
+              className="px-1.5 sm:px-2 py-0.5 rounded-md font-bold text-[10px] sm:text-[11px] font-data"
               style={{ backgroundColor: 'var(--c-secondary-bg)', color: 'var(--c-secondary)' }}
             >
               {battery.voltageV.toFixed(2)} V
             </span>
-            <span className="font-data text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              Arus {battery.currentA.toFixed(2)} A
+            <span className="font-data text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+              {battery.currentA.toFixed(2)} A
             </span>
           </div>
         </div>
 
         {/* Card 4: Suhu & Frekuensi */}
-        <div className="scada-panel p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+        <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
               Thermal & Grid
             </span>
             <div
-              className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
+              className="h-7 w-7 sm:h-10 sm:w-10 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
               style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}
             >
-              <Thermometer className="h-5 w-5" />
+              <Thermometer className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl sm:text-[26px] font-bold font-data" style={{ color: 'var(--text-primary)' }}>
+          <div className="mt-2 sm:mt-3 text-lg sm:text-[26px] font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
             {system.acTemperatureC.toFixed(1)}{' '}
-            <span className="text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[11px] sm:text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
               °C
             </span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs">
+          <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-1 sm:gap-2 text-[10px] sm:text-xs">
             <span
-              className="px-2 py-0.5 rounded-md font-bold text-[11px] font-data"
+              className="px-1.5 sm:px-2 py-0.5 rounded-md font-bold text-[10px] sm:text-[11px] font-data"
               style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning-text)' }}
             >
               {system.frequencyHz.toFixed(1)} Hz
             </span>
-            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
               Grid: {system.gridRelayStatus}
             </span>
           </div>
