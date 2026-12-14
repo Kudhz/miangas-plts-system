@@ -1,0 +1,2205 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Network,
+  Plus,
+  Pencil,
+  Save,
+  Trash2,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  AlertTriangle,
+  CheckCircle2,
+  X,
+  Activity,
+  Box,
+  GitCommitHorizontal,
+  Layers,
+  FileText,
+  Move,
+} from 'lucide-react';
+import { api } from '../api';
+import type {
+  GridAnchor,
+  GridEdge,
+  GridMapDocument,
+  GridMapPayload,
+  GridNode,
+  GridNodeIcon,
+  GridNodeKind,
+  GridTone,
+  GridZone,
+  OverviewResponse,
+} from '../types';
+import { CustomSelect } from './CustomSelect';
+import {
+  GRID_CATEGORY_OPTIONS,
+  GRID_ICON_MAP,
+  GRID_ICON_OPTIONS,
+  GRID_TONE_OPTIONS,
+  GRID_TONE_STYLES,
+  buildBlankTemplate,
+  buildEdgePathPoints,
+  buildSolarDcTemplate,
+  getMidpoint,
+  pointsToSvgPath,
+} from './gridMapHelpers';
+
+interface GridMapPageProps {
+  overview: OverviewResponse | null;
+  isAdmin: boolean;
+}
+
+type SelectionTarget =
+  | { type: 'node'; id: string }
+  | { type: 'zone'; id: string }
+  | { type: 'edge'; id: string }
+  | { type: 'meta' }
+  | { type: 'notes' }
+  | null;
+
+const ANCHOR_OPTIONS: Array<{ value: GridAnchor; label: string }> = [
+  { value: 'top', label: 'Atas (Top)' },
+  { value: 'right', label: 'Kanan (Right)' },
+  { value: 'bottom', label: 'Bawah (Bottom)' },
+  { value: 'left', label: 'Kiri (Left)' },
+];
+
+const KIND_OPTIONS: Array<{ value: GridNodeKind; label: string }> = [
+  { value: 'device', label: 'Perangkat / Panel' },
+  { value: 'switch', label: 'Switch / COS (Multi-Posisi)' },
+  { value: 'inverter', label: 'Inverter / Core Hybrid' },
+  { value: 'breaker', label: 'Breaker / MCCB Proteksi' },
+  { value: 'loads', label: 'Daftar Beban (Load Group)' },
+];
+
+const TELEMETRY_BIND_OPTIONS = [
+  { value: 'none', label: 'Tidak terhubung' },
+  { value: 'inverter', label: 'Inverter (PV, Load, SOC)' },
+  { value: 'grid', label: 'PLN / Grid (W & Relay)' },
+  { value: 'load', label: 'MDP / Load Total (W)' },
+  { value: 'genset', label: 'Genset (W)' },
+];
+
+export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) => {
+  const [maps, setMaps] = useState<GridMapDocument[]>([]);
+  const [storage, setStorage] = useState<'supabase' | 'local'>('supabase');
+  const [activeId, setActiveId] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [liveOverlay, setLiveOverlay] = useState(true);
+  const [editMode, setEditMode] = useState(false);
+  const [draft, setDraft] = useState<GridMapDocument | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [selected, setSelected] = useState<SelectionTarget>(null);
+  const [zoom, setZoom] = useState(1);
+
+  // Create new map modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newSubtitle, setNewSubtitle] = useState('');
+  const [newCategory, setNewCategory] = useState('Electrical');
+  const [newTemplate, setNewTemplate] = useState<'duplicate' | 'solar_dc' | 'blank'>('duplicate');
+  const [creating, setCreating] = useState(false);
+
+  // Dragging state for edit mode
+  const dragRef = useRef<{
+    nodeId: string;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
+
+  const loadMaps = async (preferId?: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.getGridMaps();
+      setMaps(res.maps);
+      setStorage(res.storage);
+      if (res.maps.length > 0) {
+        const nextId =
+          preferId && res.maps.some((m) => m.id === preferId)
+            ? preferId
+            : activeId && res.maps.some((m) => m.id === activeId)
+              ? activeId
+              : res.maps[0].id;
+        setActiveId(nextId);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat Grid Map');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMaps();
+  }, []);
+
+  const savedActiveMap = useMemo(
+    () => maps.find((m) => m.id === activeId) ?? maps[0] ?? null,
+    [maps, activeId]
+  );
+
+  const currentMap = editMode && draft ? draft : savedActiveMap;
+
+  // Auto-fit zoom on smaller screens
+  const fitCanvasToContainer = () => {
+    const el = canvasWrapRef.current;
+    if (!el || !currentMap) return;
+    const avail = el.clientWidth - 32;
+    const targetW = currentMap.data.canvas.width || 1200;
+    if (avail > 0 && avail < targetW) {
+      setZoom(Math.max(0.55, Math.min(1, Number((avail / targetW).toFixed(2)))));
+    } else {
+      setZoom(1);
+    }
+  };
+
+  useEffect(() => {
+    if (!loading && currentMap) {
+      fitCanvasToContainer();
+    }
+  }, [loading, activeId]);
+
+  const enterEditMode = () => {
+    if (!savedActiveMap || !isAdmin) return;
+    setDraft(JSON.parse(JSON.stringify(savedActiveMap)) as GridMapDocument);
+    setEditMode(true);
+    setSelected({ type: 'meta' });
+    setNotice(null);
+  };
+
+  const cancelEditMode = () => {
+    setEditMode(false);
+    setDraft(null);
+    setSelected(null);
+  };
+
+  const updateDraftPayload = (updater: (payload: GridMapPayload) => GridMapPayload) => {
+    setDraft((prev) => (prev ? { ...prev, data: updater(prev.data) } : prev));
+  };
+
+  const handleSave = async () => {
+    if (!draft) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await api.updateGridMap(draft.id, {
+        name: draft.name,
+        subtitle: draft.subtitle,
+        category: draft.category,
+        data: draft.data,
+      });
+      setMaps((prev) => prev.map((m) => (m.id === res.map.id ? res.map : m)));
+      setEditMode(false);
+      setDraft(null);
+      setNotice('Perubahan Grid Map berhasil disimpan.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan Grid Map');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateMap = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    setCreating(true);
+    setError(null);
+    try {
+      let data: GridMapPayload;
+      if (newTemplate === 'duplicate' && savedActiveMap) {
+        data = JSON.parse(JSON.stringify(savedActiveMap.data)) as GridMapPayload;
+      } else if (newTemplate === 'solar_dc') {
+        data = buildSolarDcTemplate();
+      } else {
+        data = buildBlankTemplate();
+      }
+      const res = await api.createGridMap({
+        name: newName.trim(),
+        subtitle: newSubtitle.trim() || 'Topologi Sistem Kelistrikan',
+        category: newCategory,
+        data,
+      });
+      setMaps((prev) => [...prev, res.map]);
+      setActiveId(res.map.id);
+      setCreateOpen(false);
+      setNewName('');
+      setNewSubtitle('');
+      setDraft(JSON.parse(JSON.stringify(res.map)) as GridMapDocument);
+      setEditMode(true);
+      setSelected({ type: 'meta' });
+      setNotice(`Grid Map "${res.map.name}" berhasil dibuat. Silakan sesuaikan di Mode Edit.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal membuat Grid Map');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDeleteMap = async () => {
+    if (!currentMap || currentMap.isDefault) return;
+    if (!window.confirm(`Hapus Grid Map "${currentMap.name}" secara permanen?`)) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.deleteGridMap(currentMap.id);
+      const remaining = maps.filter((m) => m.id !== currentMap.id);
+      setMaps(remaining);
+      setActiveId(remaining[0]?.id ?? '');
+      setEditMode(false);
+      setDraft(null);
+      setSelected(null);
+      setNotice(`Grid Map "${currentMap.name}" telah dihapus.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus Grid Map');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetDefault = async () => {
+    if (!currentMap || !currentMap.isDefault) return;
+    if (!window.confirm('Reset Electrical Main Grid System ke tata letak bawaan pabrik?')) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await api.resetGridMap(currentMap.id);
+      setMaps((prev) => prev.map((m) => (m.id === res.map.id ? res.map : m)));
+      setDraft(JSON.parse(JSON.stringify(res.map)) as GridMapDocument);
+      setNotice('Grid Map utama dikembalikan ke tata letak bawaan.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mereset Grid Map');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Drag handlers for nodes in Edit Mode
+  const handleNodePointerDown = (e: React.PointerEvent, node: GridNode) => {
+    if (!editMode) return;
+    e.stopPropagation();
+    setSelected({ type: 'node', id: node.id });
+    dragRef.current = {
+      nodeId: node.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: node.x,
+      origY: node.y,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handleNodePointerMove = (e: React.PointerEvent) => {
+    if (!editMode || !dragRef.current) return;
+    const { nodeId, startClientX, startClientY, origX, origY } = dragRef.current;
+    const dx = (e.clientX - startClientX) / zoom;
+    const dy = (e.clientY - startClientY) / zoom;
+    const nextX = Math.max(8, Math.round((origX + dx) / 4) * 4);
+    const nextY = Math.max(8, Math.round((origY + dy) / 4) * 4);
+    updateDraftPayload((p) => ({
+      ...p,
+      nodes: p.nodes.map((n) => (n.id === nodeId ? { ...n, x: nextX, y: nextY } : n)),
+    }));
+  };
+
+  const handleNodePointerUp = () => {
+    dragRef.current = null;
+  };
+
+  // Quick Add helpers in Edit Mode
+  const addZone = () => {
+    if (!editMode) return;
+    const id = `zone-${Date.now()}`;
+    const zone: GridZone = {
+      id,
+      label: 'GEDUNG BARU',
+      tag: '',
+      x: 40,
+      y: 40,
+      width: 320,
+      height: 200,
+      tone: 'slate',
+    };
+    updateDraftPayload((p) => ({ ...p, zones: [...p.zones, zone] }));
+    setSelected({ type: 'zone', id });
+  };
+
+  const addNode = () => {
+    if (!editMode || !draft) return;
+    const id = `node-${Date.now()}`;
+    const num = String(draft.data.nodes.length + 1);
+    const node: GridNode = {
+      id,
+      badge: num,
+      title: 'PERANGKAT BARU',
+      subtitle: 'Keterangan singkat',
+      kind: 'device',
+      icon: 'zap',
+      tone: 'blue',
+      x: 120,
+      y: 120,
+      width: 190,
+      height: 108,
+      statusLabel: 'Active',
+      telemetryBind: 'none',
+    };
+    updateDraftPayload((p) => ({ ...p, nodes: [...p.nodes, node] }));
+    setSelected({ type: 'node', id });
+  };
+
+  const addEdge = () => {
+    if (!editMode || !draft || draft.data.nodes.length < 2) return;
+    const id = `edge-${Date.now()}`;
+    const edge: GridEdge = {
+      id,
+      from: draft.data.nodes[0].id,
+      to: draft.data.nodes[1].id,
+      fromAnchor: 'right',
+      toAnchor: 'left',
+      label: 'Jalur Baru',
+      tone: 'blue',
+      style: 'solid',
+      animated: true,
+    };
+    updateDraftPayload((p) => ({ ...p, edges: [...p.edges, edge] }));
+    setSelected({ type: 'edge', id });
+  };
+
+  // Toggle COS switch preview in View Mode (non-destructive visual simulation)
+  const [switchPreview, setSwitchPreview] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setSwitchPreview({});
+  }, [activeId]);
+
+  const getTelemetryBadge = (node: GridNode): React.ReactNode => {
+    if (!liveOverlay || !overview || !node.telemetryBind || node.telemetryBind === 'none') {
+      return null;
+    }
+    const { summary, system } = overview;
+    if (node.telemetryBind === 'inverter') {
+      return (
+        <div
+          className="mt-1.5 pt-1.5 border-t flex items-center justify-between gap-1.5 text-[10px] font-data"
+          style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-secondary)' }}
+        >
+          <span>PV {summary.generationPowerW}W</span>
+          <span style={{ color: 'var(--c-success)' }}>SOC {summary.batterySoc}%</span>
+          <span style={{ color: 'var(--c-primary)' }}>Load {summary.consumptionPowerW}W</span>
+        </div>
+      );
+    }
+    if (node.telemetryBind === 'grid') {
+      return (
+        <div className="mt-1 text-[10px] font-data" style={{ color: 'var(--text-muted)' }}>
+          Live: {summary.gridPowerW} W · {system.gridRelayStatus}
+        </div>
+      );
+    }
+    if (node.telemetryBind === 'load') {
+      return (
+        <div className="mt-1 text-[10px] font-data" style={{ color: 'var(--c-success)' }}>
+          Beban aktif: {summary.consumptionPowerW} W
+        </div>
+      );
+    }
+    if (node.telemetryBind === 'genset') {
+      return (
+        <div className="mt-1 text-[10px] font-data" style={{ color: 'var(--text-muted)' }}>
+          Live: {summary.generatorPowerW} W
+        </div>
+      );
+    }
+    return null;
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <div className="ui-skeleton h-16 w-full rounded-2xl" />
+        <div className="ui-skeleton h-[520px] w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (!currentMap) {
+    return (
+      <div className="scada-panel p-8 text-center">
+        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          Belum ada Grid Map tersedia.
+        </p>
+      </div>
+    );
+  }
+
+  const { canvas, zones, nodes, edges, notesTitle, notes, warningTitle, warningText } = currentMap.data;
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+
+  const selectedNode =
+    selected?.type === 'node' ? nodes.find((n) => n.id === selected.id) ?? null : null;
+  const selectedZone =
+    selected?.type === 'zone' ? zones.find((z) => z.id === selected.id) ?? null : null;
+  const selectedEdge =
+    selected?.type === 'edge' ? edges.find((e) => e.id === selected.id) ?? null : null;
+
+  return (
+    <div className="space-y-5 fade-enter">
+      {/* Top Control Header */}
+      <div className="scada-panel p-4 sm:p-5 flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div
+              className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}
+            >
+              <Network className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                  Grid Map & Electrical Topology
+                </h2>
+                <span
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}
+                >
+                  {currentMap.category}
+                </span>
+                <span
+                  className="text-[11px] font-data px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
+                >
+                  {storage === 'supabase' ? 'Supabase' : 'Local'}
+                </span>
+              </div>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                Pilih, kelola, dan edit diagram topologi sistem kelistrikan secara interaktif.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-64">
+              <CustomSelect
+                value={currentMap.id}
+                onChange={(val) => {
+                  if (editMode) {
+                    if (!window.confirm('Keluar dari Mode Edit tanpa menyimpan?')) return;
+                    cancelEditMode();
+                  }
+                  setActiveId(val);
+                  setSelected(null);
+                }}
+                options={maps.map((m) => ({
+                  value: m.id,
+                  label: m.isDefault ? `${m.name} (Utama)` : m.name,
+                }))}
+                ariaLabel="Pilih Grid Map"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setLiveOverlay((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer ui-hover-surface"
+              style={{
+                backgroundColor: liveOverlay ? 'var(--c-success-bg)' : 'var(--bg-surface)',
+                borderColor: liveOverlay ? 'var(--c-success)' : 'var(--border-hairline)',
+                color: liveOverlay ? 'var(--c-success)' : 'var(--text-secondary)',
+              }}
+              title="Tampilkan data telemetri DeyeCloud langsung pada node topologi"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Live Data {liveOverlay ? 'ON' : 'OFF'}
+            </button>
+
+            {isAdmin && !editMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                  style={{ backgroundColor: 'var(--c-primary)' }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Buat Map
+                </button>
+                <button
+                  type="button"
+                  onClick={enterEditMode}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ui-hover-surface"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit Map
+                </button>
+              </>
+            )}
+
+            {isAdmin && editMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+                  style={{ backgroundColor: 'var(--c-success)' }}
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {saving ? 'Menyimpan...' : 'Simpan'}
+                </button>
+                {currentMap.isDefault ? (
+                  <button
+                    type="button"
+                    onClick={handleResetDefault}
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer ui-hover-surface"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDeleteMap}
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--c-error-bg)',
+                      borderColor: 'var(--c-error)',
+                      color: 'var(--c-error)',
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Hapus
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={cancelEditMode}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer ui-hover-surface"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Batal
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Notices / Errors */}
+        {error && (
+          <div
+            className="px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2"
+            style={{
+              backgroundColor: 'var(--c-error-bg)',
+              borderColor: 'var(--c-error)',
+              color: 'var(--c-error)',
+            }}
+          >
+            <span>{error}</span>
+            <button type="button" onClick={() => setError(null)} className="cursor-pointer">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div
+            className="px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2"
+            style={{
+              backgroundColor: 'var(--c-success-bg)',
+              borderColor: 'var(--c-success)',
+              color: 'var(--c-success)',
+            }}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {notice}
+            </span>
+            <button type="button" onClick={() => setNotice(null)} className="cursor-pointer">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Edit Mode Quick Toolbar */}
+        {editMode && (
+          <div
+            className="pt-3 border-t flex flex-wrap items-center justify-between gap-2"
+            style={{ borderColor: 'var(--border-hairline)' }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg"
+                style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning-text)' }}
+              >
+                <Move className="h-3.5 w-3.5" />
+                Mode Edit: Geser node langsung di kanvas atau klik item untuk ubah properti
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={addZone}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <Layers className="h-3.5 w-3.5" />+ Zona
+              </button>
+              <button
+                type="button"
+                onClick={addNode}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <Box className="h-3.5 w-3.5" />+ Node
+              </button>
+              <button
+                type="button"
+                onClick={addEdge}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <GitCommitHorizontal className="h-3.5 w-3.5" />+ Jalur
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelected({ type: 'meta' })}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: selected?.type === 'meta' ? 'var(--c-primary-bg)' : 'var(--bg-surface)',
+                  borderColor: selected?.type === 'meta' ? 'var(--c-primary)' : 'var(--border-hairline)',
+                  color: selected?.type === 'meta' ? 'var(--c-primary)' : 'var(--text-primary)',
+                }}
+              >
+                Info Map
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelected({ type: 'notes' })}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: selected?.type === 'notes' ? 'var(--c-primary-bg)' : 'var(--bg-surface)',
+                  borderColor: selected?.type === 'notes' ? 'var(--c-primary)' : 'var(--border-hairline)',
+                  color: selected?.type === 'notes' ? 'var(--c-primary)' : 'var(--text-primary)',
+                }}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Catatan & Peringatan
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Main Workspace: Interactive Canvas + Contextual Editor Panel */}
+      <div className={`grid gap-5 ${editMode ? 'xl:grid-cols-[1fr_340px]' : 'grid-cols-1'}`}>
+        {/* Interactive Topology Canvas */}
+        <div
+          className="scada-canvas rounded-2xl border overflow-hidden flex flex-col"
+          style={{ borderColor: 'var(--border-hairline)' }}
+        >
+          {/* Canvas Header Strip */}
+          <div
+            className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-3"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="min-w-0">
+              <div className="text-sm sm:text-[15px] font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                {currentMap.name}
+              </div>
+              {currentMap.subtitle && (
+                <div className="text-[11.5px] font-data mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                  {currentMap.subtitle}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
+                className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
+                aria-label="Perkecil"
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+              <span
+                className="text-[11px] font-data font-semibold w-11 text-center"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
+                className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
+                aria-label="Perbesar"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={fitCanvasToContainer}
+                className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
+                title="Sesuaikan lebar layar"
+                aria-label="Fit canvas"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Scrollable Scaled Stage */}
+          <div
+            ref={canvasWrapRef}
+            className="overflow-x-auto overflow-y-hidden p-4"
+            onClick={() => {
+              if (!editMode) setSelected(null);
+            }}
+          >
+            <div
+              style={{
+                width: `${canvas.width * zoom}px`,
+                height: `${canvas.height * zoom}px`,
+                position: 'relative',
+                margin: '0 auto',
+              }}
+            >
+              <div
+                style={{
+                  width: `${canvas.width}px`,
+                  height: `${canvas.height}px`,
+                  transform: `scale(${zoom})`,
+                  transformOrigin: 'top left',
+                  position: 'relative',
+                }}
+              >
+                {/* Layer 1: Building Zones */}
+                {zones.map((zone) => {
+                  const toneStyle = GRID_TONE_STYLES[zone.tone] ?? GRID_TONE_STYLES.slate;
+                  const isSelected = selected?.type === 'zone' && selected.id === zone.id;
+                  return (
+                    <div
+                      key={zone.id}
+                      onClick={(e) => {
+                        if (!editMode) return;
+                        e.stopPropagation();
+                        setSelected({ type: 'zone', id: zone.id });
+                      }}
+                      className={`absolute rounded-2xl border-2 border-dashed transition-colors ${
+                        editMode ? 'cursor-pointer' : ''
+                      }`}
+                      style={{
+                        left: zone.x,
+                        top: zone.y,
+                        width: zone.width,
+                        height: zone.height,
+                        borderColor: isSelected ? 'var(--c-primary)' : toneStyle.border,
+                        backgroundColor: 'color-mix(in srgb, var(--bg-surface) 38%, transparent)',
+                      }}
+                    >
+                      <div
+                        className="absolute -top-3.5 left-4 px-3 py-0.5 rounded-full border text-[11px] font-bold tracking-wide uppercase"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: isSelected ? 'var(--c-primary)' : 'var(--border-strong)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {zone.label}
+                      </div>
+                      {zone.tag && (
+                        <div
+                          className="absolute -top-3.5 right-4 px-2.5 py-0.5 rounded-full border text-[10.5px] font-medium"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          {zone.tag}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {/* Layer 2: SVG Animated Connections */}
+                <svg
+                  width={canvas.width}
+                  height={canvas.height}
+                  className="absolute inset-0 pointer-events-none"
+                  style={{ overflow: 'visible' }}
+                >
+                  <defs>
+                    {(Object.keys(GRID_TONE_STYLES) as GridTone[]).map((tone) => (
+                      <marker
+                        key={tone}
+                        id={`arrow-${tone}`}
+                        viewBox="0 0 10 10"
+                        refX="8"
+                        refY="5"
+                        markerWidth="6.5"
+                        markerHeight="6.5"
+                        orient="auto-start-reverse"
+                      >
+                        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill={GRID_TONE_STYLES[tone].stroke} />
+                      </marker>
+                    ))}
+                  </defs>
+
+                  {edges.map((edge) => {
+                    const fromNode = nodeById.get(edge.from);
+                    const toNode = nodeById.get(edge.to);
+                    if (!fromNode || !toNode) return null;
+
+                    const pts = buildEdgePathPoints(
+                      fromNode,
+                      toNode,
+                      edge.fromAnchor,
+                      edge.toAnchor,
+                      edge.waypoints
+                    );
+                    const d = pointsToSvgPath(pts);
+                    const toneStyle = GRID_TONE_STYLES[edge.tone] ?? GRID_TONE_STYLES.blue;
+                    const isSelected = selected?.type === 'edge' && selected.id === edge.id;
+
+                    return (
+                      <g
+                        key={edge.id}
+                        className={editMode ? 'pointer-events-auto cursor-pointer' : ''}
+                        onClick={(e) => {
+                          if (!editMode) return;
+                          e.stopPropagation();
+                          setSelected({ type: 'edge', id: edge.id });
+                        }}
+                      >
+                        {/* Invisible wide hit-area for easier clicking in Edit Mode */}
+                        {editMode && (
+                          <path d={d} fill="none" stroke="transparent" strokeWidth={14} />
+                        )}
+                        {/* Subtle base wire */}
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke={isSelected ? 'var(--c-primary)' : toneStyle.stroke}
+                          strokeOpacity={edge.animated ? 0.25 : 0.7}
+                          strokeWidth={isSelected ? 4 : 2.5}
+                          strokeDasharray={edge.style === 'dashed' ? '6 5' : undefined}
+                          markerEnd={`url(#arrow-${edge.tone})`}
+                        />
+                        {/* Animated energy flow overlay */}
+                        {edge.animated && (
+                          <path
+                            d={d}
+                            fill="none"
+                            stroke={toneStyle.stroke}
+                            strokeWidth={isSelected ? 3.5 : 2.4}
+                            className="flow-forward"
+                            markerEnd={`url(#arrow-${edge.tone})`}
+                          />
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {/* Layer 2b: Floating Edge Pill Labels (HTML for crisp typography & theme sync) */}
+                {edges.map((edge) => {
+                  if (!edge.label) return null;
+                  const fromNode = nodeById.get(edge.from);
+                  const toNode = nodeById.get(edge.to);
+                  if (!fromNode || !toNode) return null;
+                  const pts = buildEdgePathPoints(
+                    fromNode,
+                    toNode,
+                    edge.fromAnchor,
+                    edge.toAnchor,
+                    edge.waypoints
+                  );
+                  const pos = edge.labelPos ?? getMidpoint(pts);
+                  const toneStyle = GRID_TONE_STYLES[edge.tone] ?? GRID_TONE_STYLES.blue;
+                  const isSelected = selected?.type === 'edge' && selected.id === edge.id;
+
+                  return (
+                    <div
+                      key={`lbl-${edge.id}`}
+                      onClick={(e) => {
+                        if (!editMode) return;
+                        e.stopPropagation();
+                        setSelected({ type: 'edge', id: edge.id });
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 text-center ${
+                        editMode ? 'cursor-pointer' : 'pointer-events-none'
+                      }`}
+                      style={{ left: pos.x, top: pos.y, zIndex: 15 }}
+                    >
+                      <div
+                        className="px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold whitespace-nowrap shadow-xs"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: isSelected ? 'var(--c-primary)' : toneStyle.border,
+                          color: toneStyle.text,
+                        }}
+                      >
+                        {edge.label}
+                      </div>
+                      {edge.sublabel && (
+                        <div
+                          className="mt-0.5 px-2 py-0.5 rounded-md text-[9.5px] whitespace-nowrap"
+                          style={{
+                            backgroundColor: 'var(--bg-canvas)',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          {edge.sublabel}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {/* Layer 3: Interactive Node UI Cards */}
+                {nodes.map((node) => {
+                  const toneStyle = GRID_TONE_STYLES[node.tone] ?? GRID_TONE_STYLES.blue;
+                  const Icon = GRID_ICON_MAP[node.icon] ?? GRID_ICON_MAP.zap;
+                  const isSelected = selected?.type === 'node' && selected.id === node.id;
+
+                  return (
+                    <div
+                      key={node.id}
+                      onPointerDown={(e) => handleNodePointerDown(e, node)}
+                      onPointerMove={handleNodePointerMove}
+                      onPointerUp={handleNodePointerUp}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelected({ type: 'node', id: node.id });
+                      }}
+                      className={`absolute rounded-xl border select-none flex flex-col justify-between transition-shadow ${
+                        editMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer ui-hover-card'
+                      }`}
+                      style={{
+                        left: node.x,
+                        top: node.y,
+                        width: node.width,
+                        minHeight: node.height,
+                        zIndex: isSelected ? 25 : 20,
+                        backgroundColor:
+                          node.kind === 'inverter'
+                            ? 'color-mix(in srgb, var(--c-primary-bg) 45%, var(--bg-surface))'
+                            : 'var(--bg-surface)',
+                        borderColor: isSelected
+                          ? 'var(--c-primary)'
+                          : node.kind === 'inverter'
+                            ? toneStyle.border
+                            : 'var(--border-hairline)',
+                        borderWidth: node.kind === 'inverter' || isSelected ? '2px' : '1px',
+                        borderLeftWidth:
+                          node.kind === 'breaker' || node.kind === 'loads' ? undefined : '4px',
+                        borderLeftColor:
+                          node.kind === 'breaker' || node.kind === 'loads' ? undefined : toneStyle.accent,
+                        boxShadow: isSelected
+                          ? '0 0 0 3px var(--c-primary-bg), var(--shadow-card)'
+                          : 'var(--shadow-card)',
+                        padding: node.kind === 'breaker' ? '8px 6px' : '10px 12px',
+                      }}
+                    >
+                      {/* Breaker Compact Card */}
+                      {node.kind === 'breaker' ? (
+                        <div className="flex flex-col items-center justify-center text-center h-full gap-1">
+                          <div
+                            className="h-6 w-6 rounded-lg flex items-center justify-center"
+                            style={{ backgroundColor: toneStyle.bg, color: toneStyle.text }}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </div>
+                          <div
+                            className="text-[10.5px] font-bold leading-tight tracking-tight"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            {node.title}
+                          </div>
+                          {node.subtitle && (
+                            <div
+                              className="text-[9.5px] font-data leading-tight"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {node.subtitle}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          {/* Header Row: Badge + Title + Icon */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2 min-w-0">
+                              {node.badge && (
+                                <span
+                                  className="h-5 w-5 rounded-full text-[10.5px] font-bold flex items-center justify-center shrink-0 text-white mt-0.5"
+                                  style={{ backgroundColor: toneStyle.accent }}
+                                >
+                                  {node.badge}
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <div
+                                  className="text-[12px] font-bold tracking-tight leading-snug truncate"
+                                  style={{ color: 'var(--text-primary)' }}
+                                >
+                                  {node.title}
+                                </div>
+                                {node.subtitle && (
+                                  <div
+                                    className="text-[10px] font-data leading-tight mt-0.5 truncate"
+                                    style={{
+                                      color:
+                                        node.kind === 'inverter'
+                                          ? toneStyle.text
+                                          : 'var(--text-muted)',
+                                    }}
+                                  >
+                                    {node.subtitle}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <div
+                              className="h-7 w-7 rounded-lg flex items-center justify-center shrink-0"
+                              style={{ backgroundColor: toneStyle.bg, color: toneStyle.text }}
+                            >
+                              <Icon className="h-3.5 w-3.5" />
+                            </div>
+                          </div>
+
+                          {/* Status Pill */}
+                          {node.statusLabel && (
+                            <div className="mt-2">
+                              <span
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-semibold"
+                                style={{
+                                  backgroundColor: toneStyle.bg,
+                                  borderColor: toneStyle.border,
+                                  color: toneStyle.text,
+                                }}
+                              >
+                                <span
+                                  className="h-1.5 w-1.5 rounded-full"
+                                  style={{ backgroundColor: toneStyle.accent }}
+                                />
+                                {node.statusLabel}
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Switch Positions (COS 1 / COS 2) */}
+                          {node.kind === 'switch' && node.switchPositions && (
+                            <div
+                              className="mt-2 rounded-lg p-1.5 space-y-1 border"
+                              style={{
+                                backgroundColor: 'var(--bg-subtle)',
+                                borderColor: 'var(--border-hairline)',
+                              }}
+                            >
+                              {node.switchPositions.map((pos) => {
+                                const previewKey = switchPreview[node.id];
+                                const isActive = previewKey
+                                  ? previewKey === pos.key
+                                  : Boolean(pos.active);
+                                return (
+                                  <button
+                                    key={pos.key}
+                                    type="button"
+                                    onClick={(e) => {
+                                      if (editMode) return;
+                                      e.stopPropagation();
+                                      setSwitchPreview((prev) => ({
+                                        ...prev,
+                                        [node.id]: pos.key,
+                                      }));
+                                    }}
+                                    className="w-full flex items-center justify-between gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-data text-left cursor-pointer"
+                                    style={{
+                                      backgroundColor: isActive ? toneStyle.bg : 'transparent',
+                                      color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                                      fontWeight: isActive ? 700 : 500,
+                                    }}
+                                    title="Klik untuk simulasi posisi switch"
+                                  >
+                                    <span>
+                                      {pos.key} — {pos.label}
+                                    </span>
+                                    {pos.badge && (
+                                      <span
+                                        className="text-[9px] px-1.5 py-0.2 rounded font-bold"
+                                        style={{
+                                          backgroundColor: 'var(--c-primary-bg)',
+                                          color: 'var(--c-primary)',
+                                        }}
+                                      >
+                                        {pos.badge}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Inverter Specs */}
+                          {node.kind === 'inverter' && node.specs && node.specs.length > 0 && (
+                            <div className="mt-1.5 space-y-0.5">
+                              {node.specs.map((spec, idx) => (
+                                <div
+                                  key={idx}
+                                  className="text-[10px] leading-snug truncate"
+                                  style={{
+                                    color: idx === 0 ? 'var(--text-primary)' : 'var(--text-secondary)',
+                                    fontWeight: idx === 0 ? 600 : 400,
+                                  }}
+                                >
+                                  {spec}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Load List (MDP Melayani) */}
+                          {node.kind === 'loads' && node.loadItems && node.loadItems.length > 0 && (
+                            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+                              {node.loadItems.map((item, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex items-center gap-1.5 text-[11px] truncate"
+                                  style={{ color: 'var(--text-secondary)' }}
+                                >
+                                  <span
+                                    className="h-1.5 w-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: toneStyle.accent }}
+                                  />
+                                  <span className="truncate">{item}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Live Telemetry Strip */}
+                          {getTelemetryBadge(node)}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Selected Node Quick Footer in View Mode */}
+          {!editMode && selectedNode && (
+            <div
+              className="px-4 py-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+                  {selectedNode.badge ? `#${selectedNode.badge} ` : ''}
+                  {selectedNode.title}
+                </span>
+                {selectedNode.subtitle && (
+                  <span style={{ color: 'var(--text-muted)' }}>• {selectedNode.subtitle}</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="text-[11px] font-semibold cursor-pointer"
+                style={{ color: 'var(--c-primary)' }}
+              >
+                Tutup sorotan
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Right Side Inspector Panel (Edit Mode Only) */}
+        {editMode && draft && (
+          <div className="scada-panel p-4 space-y-4 h-fit xl:sticky xl:top-20 max-h-[78vh] overflow-y-auto">
+            <div
+              className="pb-2.5 border-b flex items-center justify-between"
+              style={{ borderColor: 'var(--border-hairline)' }}
+            >
+              <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                {selected?.type === 'node'
+                  ? 'Edit Node'
+                  : selected?.type === 'zone'
+                    ? 'Edit Zona'
+                    : selected?.type === 'edge'
+                      ? 'Edit Jalur Koneksi'
+                      : selected?.type === 'notes'
+                        ? 'Edit Catatan & Peringatan'
+                        : 'Info Grid Map'}
+              </h3>
+              <span className="text-[10.5px] font-data" style={{ color: 'var(--text-muted)' }}>
+                {nodes.length} node · {edges.length} jalur
+              </span>
+            </div>
+
+            {/* Meta Editor */}
+            {(!selected || selected.type === 'meta') && (
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Nama Grid Map
+                  </label>
+                  <input
+                    className="scada-input w-full px-3 py-2 text-xs"
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Subjudul / Ringkasan Kapasitas
+                  </label>
+                  <input
+                    className="scada-input w-full px-3 py-2 text-xs"
+                    value={draft.subtitle}
+                    onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Kategori
+                  </label>
+                  <CustomSelect
+                    value={draft.category}
+                    onChange={(v) => setDraft({ ...draft, category: v })}
+                    options={GRID_CATEGORY_OPTIONS}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Lebar Kanvas (px)
+                    </label>
+                    <input
+                      type="number"
+                      className="scada-input w-full px-2.5 py-1.5 text-xs font-data"
+                      value={draft.data.canvas.width}
+                      onChange={(e) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          canvas: { ...p.canvas, width: Math.max(700, Number(e.target.value) || 1200) },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Tinggi Kanvas (px)
+                    </label>
+                    <input
+                      type="number"
+                      className="scada-input w-full px-2.5 py-1.5 text-xs font-data"
+                      value={draft.data.canvas.height}
+                      onChange={(e) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          canvas: { ...p.canvas, height: Math.max(400, Number(e.target.value) || 610) },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Node Editor */}
+            {selectedNode && (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-[64px_1fr] gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      No.
+                    </label>
+                    <input
+                      className="scada-input w-full px-2.5 py-1.5 text-xs font-data"
+                      value={selectedNode.badge || ''}
+                      onChange={(e) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          nodes: p.nodes.map((n) =>
+                            n.id === selectedNode.id ? { ...n, badge: e.target.value } : n
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Judul Node
+                    </label>
+                    <input
+                      className="scada-input w-full px-2.5 py-1.5 text-xs"
+                      value={selectedNode.title}
+                      onChange={(e) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          nodes: p.nodes.map((n) =>
+                            n.id === selectedNode.id ? { ...n, title: e.target.value } : n
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Subjudul / Spesifikasi Singkat
+                  </label>
+                  <input
+                    className="scada-input w-full px-2.5 py-1.5 text-xs"
+                    value={selectedNode.subtitle || ''}
+                    onChange={(e) =>
+                      updateDraftPayload((p) => ({
+                        ...p,
+                        nodes: p.nodes.map((n) =>
+                          n.id === selectedNode.id ? { ...n, subtitle: e.target.value } : n
+                        ),
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Jenis Card
+                    </label>
+                    <CustomSelect
+                      value={selectedNode.kind}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          nodes: p.nodes.map((n) =>
+                            n.id === selectedNode.id ? { ...n, kind: v as GridNodeKind } : n
+                          ),
+                        }))
+                      }
+                      options={KIND_OPTIONS}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Warna Aksen
+                    </label>
+                    <CustomSelect
+                      value={selectedNode.tone}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          nodes: p.nodes.map((n) =>
+                            n.id === selectedNode.id ? { ...n, tone: v as GridTone } : n
+                          ),
+                        }))
+                      }
+                      options={GRID_TONE_OPTIONS}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Ikon
+                    </label>
+                    <CustomSelect
+                      value={selectedNode.icon}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          nodes: p.nodes.map((n) =>
+                            n.id === selectedNode.id ? { ...n, icon: v as GridNodeIcon } : n
+                          ),
+                        }))
+                      }
+                      options={GRID_ICON_OPTIONS}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Live Telemetry
+                    </label>
+                    <CustomSelect
+                      value={selectedNode.telemetryBind || 'none'}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          nodes: p.nodes.map((n) =>
+                            n.id === selectedNode.id
+                              ? { ...n, telemetryBind: v as GridNode['telemetryBind'] }
+                              : n
+                          ),
+                        }))
+                      }
+                      options={TELEMETRY_BIND_OPTIONS}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Badge Status (opsional)
+                  </label>
+                  <input
+                    className="scada-input w-full px-2.5 py-1.5 text-xs"
+                    placeholder="cth: Utility Grid, STANDBY, Active Bus"
+                    value={selectedNode.statusLabel || ''}
+                    onChange={(e) =>
+                      updateDraftPayload((p) => ({
+                        ...p,
+                        nodes: p.nodes.map((n) =>
+                          n.id === selectedNode.id ? { ...n, statusLabel: e.target.value } : n
+                        ),
+                      }))
+                    }
+                  />
+                </div>
+
+                {/* Coordinates & Size */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['x', 'y', 'width', 'height'] as const).map((field) => (
+                    <div key={field}>
+                      <label
+                        className="block text-[10px] font-semibold uppercase mb-0.5"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {field}
+                      </label>
+                      <input
+                        type="number"
+                        className="scada-input w-full px-2 py-1 text-xs font-data"
+                        value={selectedNode[field]}
+                        onChange={(e) =>
+                          updateDraftPayload((p) => ({
+                            ...p,
+                            nodes: p.nodes.map((n) =>
+                              n.id === selectedNode.id
+                                ? { ...n, [field]: Number(e.target.value) || 0 }
+                                : n
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Load items editor */}
+                {selectedNode.kind === 'loads' && (
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Daftar Beban (1 baris = 1 item)
+                    </label>
+                    <textarea
+                      rows={5}
+                      className="scada-input w-full px-2.5 py-1.5 text-xs"
+                      value={(selectedNode.loadItems || []).join('\n')}
+                      onChange={(e) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          nodes: p.nodes.map((n) =>
+                            n.id === selectedNode.id
+                              ? {
+                                  ...n,
+                                  loadItems: e.target.value
+                                    .split('\n')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                }
+                              : n
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                )}
+
+                {/* Inverter specs editor */}
+                {selectedNode.kind === 'inverter' && (
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Baris Spesifikasi (1 baris = 1 poin)
+                    </label>
+                    <textarea
+                      rows={4}
+                      className="scada-input w-full px-2.5 py-1.5 text-xs"
+                      value={(selectedNode.specs || []).join('\n')}
+                      onChange={(e) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          nodes: p.nodes.map((n) =>
+                            n.id === selectedNode.id
+                              ? {
+                                  ...n,
+                                  specs: e.target.value
+                                    .split('\n')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                }
+                              : n
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateDraftPayload((p) => ({
+                      ...p,
+                      nodes: p.nodes.filter((n) => n.id !== selectedNode.id),
+                      edges: p.edges.filter(
+                        (ed) => ed.from !== selectedNode.id && ed.to !== selectedNode.id
+                      ),
+                    }));
+                    setSelected({ type: 'meta' });
+                  }}
+                  className="w-full py-2 rounded-xl border text-xs font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--c-error-bg)',
+                    borderColor: 'var(--c-error)',
+                    color: 'var(--c-error)',
+                  }}
+                >
+                  Hapus Node Ini
+                </button>
+              </div>
+            )}
+
+            {/* Zone Editor */}
+            {selectedZone && (
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Label Zona / Gedung
+                  </label>
+                  <input
+                    className="scada-input w-full px-2.5 py-1.5 text-xs"
+                    value={selectedZone.label}
+                    onChange={(e) =>
+                      updateDraftPayload((p) => ({
+                        ...p,
+                        zones: p.zones.map((z) =>
+                          z.id === selectedZone.id ? { ...z, label: e.target.value } : z
+                        ),
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Tag Kanan (opsional, cth: ±2 m dari Gedung A)
+                  </label>
+                  <input
+                    className="scada-input w-full px-2.5 py-1.5 text-xs"
+                    value={selectedZone.tag || ''}
+                    onChange={(e) =>
+                      updateDraftPayload((p) => ({
+                        ...p,
+                        zones: p.zones.map((z) =>
+                          z.id === selectedZone.id ? { ...z, tag: e.target.value } : z
+                        ),
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Warna Border Zona
+                  </label>
+                  <CustomSelect
+                    value={selectedZone.tone}
+                    onChange={(v) =>
+                      updateDraftPayload((p) => ({
+                        ...p,
+                        zones: p.zones.map((z) =>
+                          z.id === selectedZone.id ? { ...z, tone: v as GridTone } : z
+                        ),
+                      }))
+                    }
+                    options={GRID_TONE_OPTIONS}
+                  />
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['x', 'y', 'width', 'height'] as const).map((field) => (
+                    <div key={field}>
+                      <label
+                        className="block text-[10px] font-semibold uppercase mb-0.5"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {field}
+                      </label>
+                      <input
+                        type="number"
+                        className="scada-input w-full px-2 py-1 text-xs font-data"
+                        value={selectedZone[field]}
+                        onChange={(e) =>
+                          updateDraftPayload((p) => ({
+                            ...p,
+                            zones: p.zones.map((z) =>
+                              z.id === selectedZone.id
+                                ? { ...z, [field]: Number(e.target.value) || 0 }
+                                : z
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateDraftPayload((p) => ({
+                      ...p,
+                      zones: p.zones.filter((z) => z.id !== selectedZone.id),
+                    }));
+                    setSelected({ type: 'meta' });
+                  }}
+                  className="w-full py-2 rounded-xl border text-xs font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--c-error-bg)',
+                    borderColor: 'var(--c-error)',
+                    color: 'var(--c-error)',
+                  }}
+                >
+                  Hapus Zona Ini
+                </button>
+              </div>
+            )}
+
+            {/* Edge Editor */}
+            {selectedEdge && (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Dari Node
+                    </label>
+                    <CustomSelect
+                      value={selectedEdge.from}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id ? { ...ed, from: v } : ed
+                          ),
+                        }))
+                      }
+                      options={nodes.map((n) => ({ value: n.id, label: n.title }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Ke Node
+                    </label>
+                    <CustomSelect
+                      value={selectedEdge.to}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id ? { ...ed, to: v } : ed
+                          ),
+                        }))
+                      }
+                      options={nodes.map((n) => ({ value: n.id, label: n.title }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Titik Keluar
+                    </label>
+                    <CustomSelect
+                      value={selectedEdge.fromAnchor}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id
+                              ? { ...ed, fromAnchor: v as GridAnchor }
+                              : ed
+                          ),
+                        }))
+                      }
+                      options={ANCHOR_OPTIONS}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Titik Masuk
+                    </label>
+                    <CustomSelect
+                      value={selectedEdge.toAnchor}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id
+                              ? { ...ed, toAnchor: v as GridAnchor }
+                              : ed
+                          ),
+                        }))
+                      }
+                      options={ANCHOR_OPTIONS}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Label Jalur
+                  </label>
+                  <input
+                    className="scada-input w-full px-2.5 py-1.5 text-xs"
+                    value={selectedEdge.label || ''}
+                    onChange={(e) =>
+                      updateDraftPayload((p) => ({
+                        ...p,
+                        edges: p.edges.map((ed) =>
+                          ed.id === selectedEdge.id ? { ...ed, label: e.target.value } : ed
+                        ),
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Warna Jalur
+                    </label>
+                    <CustomSelect
+                      value={selectedEdge.tone}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id ? { ...ed, tone: v as GridTone } : ed
+                          ),
+                        }))
+                      }
+                      options={GRID_TONE_OPTIONS}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      Gaya Garis
+                    </label>
+                    <CustomSelect
+                      value={selectedEdge.style}
+                      onChange={(v) =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          edges: p.edges.map((ed) =>
+                            ed.id === selectedEdge.id
+                              ? { ...ed, style: v as 'solid' | 'dashed' }
+                              : ed
+                          ),
+                        }))
+                      }
+                      options={[
+                        { value: 'solid', label: 'Solid (Utama)' },
+                        { value: 'dashed', label: 'Putus-putus (Standby/Aux)' },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={selectedEdge.animated}
+                    onChange={(e) =>
+                      updateDraftPayload((p) => ({
+                        ...p,
+                        edges: p.edges.map((ed) =>
+                          ed.id === selectedEdge.id ? { ...ed, animated: e.target.checked } : ed
+                        ),
+                      }))
+                    }
+                  />
+                  <span style={{ color: 'var(--text-secondary)' }}>Aktifkan animasi aliran daya</span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateDraftPayload((p) => ({
+                      ...p,
+                      edges: p.edges.filter((ed) => ed.id !== selectedEdge.id),
+                    }));
+                    setSelected({ type: 'meta' });
+                  }}
+                  className="w-full py-2 rounded-xl border text-xs font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--c-error-bg)',
+                    borderColor: 'var(--c-error)',
+                    color: 'var(--c-error)',
+                  }}
+                >
+                  Hapus Jalur Ini
+                </button>
+              </div>
+            )}
+
+            {/* Notes & Safety Warning Editor */}
+            {selected?.type === 'notes' && (
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    Judul Panel Keterangan
+                  </label>
+                  <input
+                    className="scada-input w-full px-2.5 py-1.5 text-xs"
+                    value={draft.data.notesTitle}
+                    onChange={(e) =>
+                      updateDraftPayload((p) => ({ ...p, notesTitle: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                      Poin Cara Kerja
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDraftPayload((p) => ({
+                          ...p,
+                          notes: [
+                            ...p.notes,
+                            { id: `note-${Date.now()}`, title: 'Kondisi Baru:', body: 'Penjelasan...' },
+                          ],
+                        }))
+                      }
+                      className="text-[11px] font-semibold cursor-pointer"
+                      style={{ color: 'var(--c-primary)' }}
+                    >
+                      + Tambah Poin
+                    </button>
+                  </div>
+                  {draft.data.notes.map((n) => (
+                    <div
+                      key={n.id}
+                      className="p-2.5 rounded-xl border space-y-1.5"
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        borderColor: 'var(--border-hairline)',
+                      }}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          className="scada-input flex-1 px-2 py-1 text-xs font-semibold"
+                          value={n.title}
+                          onChange={(e) =>
+                            updateDraftPayload((p) => ({
+                              ...p,
+                              notes: p.notes.map((item) =>
+                                item.id === n.id ? { ...item, title: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDraftPayload((p) => ({
+                              ...p,
+                              notes: p.notes.filter((item) => item.id !== n.id),
+                            }))
+                          }
+                          className="p-1 rounded cursor-pointer"
+                          style={{ color: 'var(--c-error)' }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <textarea
+                        rows={2}
+                        className="scada-input w-full px-2 py-1 text-xs"
+                        value={n.body}
+                        onChange={(e) =>
+                          updateDraftPayload((p) => ({
+                            ...p,
+                            notes: p.notes.map((item) =>
+                              item.id === n.id ? { ...item, body: e.target.value } : item
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1" style={{ color: 'var(--c-error)' }}>
+                    Peringatan Keselamatan (Kotak Merah)
+                  </label>
+                  <textarea
+                    rows={3}
+                    className="scada-input w-full px-2.5 py-1.5 text-xs"
+                    value={draft.data.warningText || ''}
+                    onChange={(e) =>
+                      updateDraftPayload((p) => ({ ...p, warningText: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Operating Notes & Safety Warning Card */}
+      <div className="scada-panel p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3
+            className="text-xs sm:text-[13px] font-bold tracking-wider uppercase"
+            style={{ color: 'var(--c-primary)' }}
+          >
+            {notesTitle || 'KETERANGAN — CARA SISTEM BEKERJA'}
+          </h3>
+          {editMode && (
+            <button
+              type="button"
+              onClick={() => setSelected({ type: 'notes' })}
+              className="text-xs font-semibold cursor-pointer"
+              style={{ color: 'var(--c-primary)' }}
+            >
+              Edit Keterangan
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="space-y-3.5">
+            {notes.slice(0, Math.ceil(notes.length / 2)).map((item) => (
+              <div key={item.id}>
+                <div className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                  {item.title}
+                </div>
+                <p className="text-xs leading-relaxed mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {item.body}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-3.5">
+            {notes.slice(Math.ceil(notes.length / 2)).map((item) => (
+              <div key={item.id}>
+                <div className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                  {item.title}
+                </div>
+                <p className="text-xs leading-relaxed mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {item.body}
+                </p>
+              </div>
+            ))}
+
+            {warningText && (
+              <div
+                className="rounded-xl border p-3.5"
+                style={{
+                  backgroundColor: 'var(--c-error-bg)',
+                  borderColor: 'var(--c-error)',
+                  borderLeftWidth: '4px',
+                }}
+              >
+                <div
+                  className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide"
+                  style={{ color: 'var(--c-error)' }}
+                >
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  {warningTitle || 'DILARANG:'}
+                </div>
+                <p className="text-xs leading-relaxed mt-1" style={{ color: 'var(--c-error)' }}>
+                  {warningText}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Create New Grid Map Modal */}
+      {createOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}
+          onClick={() => setCreateOpen(false)}
+        >
+          <form
+            onSubmit={handleCreateMap}
+            onClick={(e) => e.stopPropagation()}
+            className="scada-panel w-full max-w-md p-5 space-y-4 fade-enter"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+                Buat Grid Map Baru
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="p-1 rounded-lg cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                  Nama Grid Map *
+                </label>
+                <input
+                  required
+                  className="scada-input w-full px-3 py-2 text-xs"
+                  placeholder="cth: Sub-Panel Terminal & Rumah Pompa"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                  Subjudul / Deskripsi Singkat
+                </label>
+                <input
+                  className="scada-input w-full px-3 py-2 text-xs"
+                  placeholder="cth: Distribusi 3-Fasa Gedung Terminal"
+                  value={newSubtitle}
+                  onChange={(e) => setNewSubtitle(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                  Kategori
+                </label>
+                <CustomSelect
+                  value={newCategory}
+                  onChange={setNewCategory}
+                  options={GRID_CATEGORY_OPTIONS}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                  Template Awal
+                </label>
+                <CustomSelect
+                  value={newTemplate}
+                  onChange={(v) => setNewTemplate(v as 'duplicate' | 'solar_dc' | 'blank')}
+                  options={[
+                    { value: 'duplicate', label: `Duplikat "${currentMap.name}"` },
+                    { value: 'solar_dc', label: 'Template DC Solar PV & Battery Bank' },
+                    { value: 'blank', label: 'Kanvas Kosong (2 Node Dasar)' },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ui-hover-surface"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={creating}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+                style={{ backgroundColor: 'var(--c-primary)' }}
+              >
+                {creating ? 'Membuat...' : 'Buat & Buka Editor'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

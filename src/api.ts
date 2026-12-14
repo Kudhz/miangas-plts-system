@@ -2,6 +2,8 @@ import type {
   ApiStatusResponse,
   ControlAuditLog,
   EnergyReportResponse,
+  GridMapDocument,
+  GridMapPayload,
   IntradayResponse,
   InverterConfigResponse,
   MaintenanceTicket,
@@ -177,6 +179,39 @@ export const api = {
   deleteContact: (id: string) =>
     request<{ ok: boolean }>(`/api/crm/contacts/${id}`, { method: 'DELETE' }),
   getAuditLogs: () => request<{ auditLogs: ControlAuditLog[] }>('/api/crm/audit'),
+  getGridMaps: () =>
+    request<{ ok: boolean; maps: GridMapDocument[]; storage: 'supabase' | 'local' }>('/api/grid-maps'),
+  createGridMap: (body: {
+    name: string;
+    subtitle?: string;
+    category?: string;
+    data: GridMapPayload;
+  }) =>
+    request<{ ok: boolean; map: GridMapDocument }>('/api/grid-maps', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateGridMap: (
+    id: string,
+    patch: {
+      name?: string;
+      subtitle?: string;
+      category?: string;
+      data?: GridMapPayload;
+    }
+  ) =>
+    request<{ ok: boolean; map: GridMapDocument }>(`/api/grid-maps/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteGridMap: (id: string) =>
+    request<{ ok: boolean }>(`/api/grid-maps/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  resetGridMap: (id: string) =>
+    request<{ ok: boolean; map: GridMapDocument }>(`/api/grid-maps/${encodeURIComponent(id)}/reset`, {
+      method: 'POST',
+    }),
   getEnergyReport: (period: 'daily' | 'monthly', year: number, month?: number) => {
     const params = new URLSearchParams({ period, year: String(year) });
     if (month) params.set('month', String(month));

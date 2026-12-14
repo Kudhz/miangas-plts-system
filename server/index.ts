@@ -4,6 +4,7 @@ import cors from 'cors';
 import path from 'path';
 import { DeyeCloudClient } from './deyeClient.js';
 import { CrmStore } from './crmStore.js';
+import { GridMapStore } from './gridMapStore.js';
 import { UserStore, isSupabaseEnabled } from './userStore.js';
 import {
   verifyPassword,
@@ -34,6 +35,7 @@ const deye = new DeyeCloudClient({
 });
 
 const crm = new CrmStore();
+const gridMaps = new GridMapStore();
 const users = new UserStore();
 
 function extractToken(req: Request): string | null {
@@ -598,6 +600,104 @@ app.get('/api/crm/audit', async (_req, res) => {
     res.json({ auditLogs: await crm.getAuditLogs() });
   } catch (err) {
     res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal memuat audit log' });
+  }
+});
+
+// Grid Maps (Topology) — read for all authenticated users, write for admin
+app.get('/api/grid-maps', async (_req, res) => {
+  try {
+    const maps = await gridMaps.listMaps();
+    res.json({ ok: true, maps, storage: gridMaps.getStorageType() });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal memuat daftar Grid Map',
+    });
+  }
+});
+
+app.post('/api/grid-maps', requireAdmin, async (req, res) => {
+  try {
+    const { name, subtitle, category, data } = req.body ?? {};
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      res.status(400).json({ ok: false, error: 'Nama Grid Map wajib diisi.' });
+      return;
+    }
+    if (!data || typeof data !== 'object') {
+      res.status(400).json({ ok: false, error: 'Struktur data Grid Map tidak valid.' });
+      return;
+    }
+    const created = await gridMaps.createMap({
+      name: name.trim(),
+      subtitle: typeof subtitle === 'string' ? subtitle : '',
+      category: typeof category === 'string' ? category : 'Electrical',
+      data,
+    });
+    res.status(201).json({ ok: true, map: created });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal membuat Grid Map',
+    });
+  }
+});
+
+app.patch('/api/grid-maps/:id', requireAdmin, async (req, res) => {
+  try {
+    const { name, subtitle, category, data } = req.body ?? {};
+    const updated = await gridMaps.updateMap(String(req.params.id), {
+      ...(name !== undefined ? { name: String(name) } : {}),
+      ...(subtitle !== undefined ? { subtitle: String(subtitle) } : {}),
+      ...(category !== undefined ? { category: String(category) } : {}),
+      ...(data !== undefined ? { data } : {}),
+    });
+    if (!updated) {
+      res.status(404).json({ ok: false, error: 'Grid Map tidak ditemukan.' });
+      return;
+    }
+    res.json({ ok: true, map: updated });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal menyimpan perubahan Grid Map',
+    });
+  }
+});
+
+app.delete('/api/grid-maps/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = String(req.params.id);
+    if (id === 'electrical-main-grid') {
+      res.status(400).json({ ok: false, error: 'Grid Map utama default tidak dapat dihapus.' });
+      return;
+    }
+    const deleted = await gridMaps.deleteMap(id);
+    if (!deleted) {
+      res.status(404).json({ ok: false, error: 'Grid Map tidak ditemukan.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal menghapus Grid Map',
+    });
+  }
+});
+
+app.post('/api/grid-maps/:id/reset', requireAdmin, async (req, res) => {
+  try {
+    const reset = await gridMaps.resetDefaultMap(String(req.params.id));
+    if (!reset) {
+      res.status(404).json({ ok: false, error: 'Hanya preset utama yang dapat direset.' });
+      return;
+    }
+    res.json({ ok: true, map: reset });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal mereset Grid Map',
+    });
   }
 });
 

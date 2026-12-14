@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   LayoutGrid,
+  Network,
   BarChart3,
   Cpu,
   Sliders,
@@ -33,6 +34,7 @@ const PRIMARY_MENU: Array<{
   adminOnly?: boolean;
 }> = [
   { id: 'overview', label: 'Dashboard', icon: LayoutGrid },
+  { id: 'gridmap', label: 'Grid Map', icon: Network },
   { id: 'reports', label: 'Laporan & Export', icon: BarChart3 },
   { id: 'diagnostics', label: '3-Phase & BMS', icon: Cpu },
   { id: 'control', label: 'Inverter Control', icon: Sliders, adminOnly: true },

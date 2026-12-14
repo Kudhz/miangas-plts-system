@@ -1,5 +1,6 @@
 export type NavPage =
   | 'overview'
+  | 'gridmap'
   | 'reports'
   | 'diagnostics'
   | 'control'
@@ -228,4 +229,101 @@ export interface ApiStatusResponse {
     cacheTtlSeconds: number;
     lastApiError: string | null;
   };
+}
+
+export type GridTone = 'blue' | 'emerald' | 'amber' | 'red' | 'purple' | 'slate';
+export type GridAnchor = 'top' | 'right' | 'bottom' | 'left';
+export type GridNodeKind = 'device' | 'switch' | 'inverter' | 'breaker' | 'loads';
+export type GridNodeIcon =
+  | 'zap'
+  | 'gauge'
+  | 'git-branch'
+  | 'server'
+  | 'fuel'
+  | 'cpu'
+  | 'shield'
+  | 'building'
+  | 'sun'
+  | 'battery'
+  | 'plug'
+  | 'activity';
+
+export interface GridZone {
+  id: string;
+  label: string;
+  tag?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  tone: GridTone;
+}
+
+export interface GridSwitchPosition {
+  key: string;
+  label: string;
+  active?: boolean;
+  badge?: string;
+}
+
+export interface GridNode {
+  id: string;
+  badge?: string;
+  title: string;
+  subtitle?: string;
+  kind: GridNodeKind;
+  icon: GridNodeIcon;
+  tone: GridTone;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  statusLabel?: string;
+  specs?: string[];
+  switchPositions?: GridSwitchPosition[];
+  loadItems?: string[];
+  telemetryBind?: 'inverter' | 'grid' | 'genset' | 'load' | 'none';
+}
+
+export interface GridEdge {
+  id: string;
+  from: string;
+  to: string;
+  fromAnchor: GridAnchor;
+  toAnchor: GridAnchor;
+  waypoints?: Array<{ x: number; y: number }>;
+  label?: string;
+  sublabel?: string;
+  labelPos?: { x: number; y: number };
+  tone: GridTone;
+  style: 'solid' | 'dashed';
+  animated: boolean;
+}
+
+export interface GridNoteItem {
+  id: string;
+  title: string;
+  body: string;
+}
+
+export interface GridMapPayload {
+  canvas: { width: number; height: number };
+  zones: GridZone[];
+  nodes: GridNode[];
+  edges: GridEdge[];
+  notesTitle: string;
+  notes: GridNoteItem[];
+  warningTitle?: string;
+  warningText?: string;
+}
+
+export interface GridMapDocument {
+  id: string;
+  name: string;
+  subtitle: string;
+  category: string;
+  isDefault: boolean;
+  data: GridMapPayload;
+  createdAt: string;
+  updatedAt: string;
 }

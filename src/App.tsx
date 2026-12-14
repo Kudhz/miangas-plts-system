@@ -15,6 +15,7 @@ import { AppearancePicker } from './components/AppearancePicker';
 import { DashboardSkeleton } from './components/Skeleton';
 import { LoginPage } from './components/LoginPage';
 import { OverviewPage } from './components/OverviewPage';
+import { GridMapPage } from './components/GridMapPage';
 import { ReportsPage } from './components/ReportsPage';
 import { DiagnosticsPage } from './components/DiagnosticsPage';
 import { ControlPage } from './components/ControlPage';
@@ -131,7 +132,9 @@ export function App() {
     e.preventDefault();
     const q = searchQuery.toLowerCase().trim();
     if (!q) return;
-    if (q.includes('export') || q.includes('laporan') || q.includes('puncak') || q.includes('bulan')) {
+    if (q.includes('grid') || q.includes('map') || q.includes('topologi') || q.includes('cos') || q.includes('mdp') || q.includes('gedung')) {
+      setPage('gridmap');
+    } else if (q.includes('export') || q.includes('laporan') || q.includes('puncak') || q.includes('bulan')) {
       setPage('reports');
     } else if (q.includes('fasa') || q.includes('bms') || q.includes('pv') || q.includes('tegangan')) {
       setPage('diagnostics');
@@ -337,13 +340,14 @@ export function App() {
             </div>
           )}
 
-          {loading && !overview && page !== 'users' && page !== 'settings' ? (
+          {loading && !overview && page !== 'users' && page !== 'settings' && page !== 'gridmap' ? (
             <DashboardSkeleton />
           ) : (
             <div key={page} className="fade-enter">
               {page === 'overview' && overview && (
                 <OverviewPage data={overview} theme={theme} onNavigate={setPage} />
               )}
+              {page === 'gridmap' && <GridMapPage overview={overview} isAdmin={isAdmin} />}
               {page === 'reports' && <ReportsPage theme={theme} />}
               {page === 'diagnostics' && overview && <DiagnosticsPage data={overview} />}
               {page === 'control' &&
