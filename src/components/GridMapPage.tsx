@@ -198,14 +198,15 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
 
   const currentMap = editMode && draft ? draft : savedActiveMap;
 
-  // Auto-fit zoom on smaller screens
+  // Auto-fit zoom on smaller screens (scales smoothly down to mobile width without clipping)
   const fitCanvasToContainer = () => {
     const el = canvasWrapRef.current;
     if (!el || !currentMap) return;
-    const avail = el.clientWidth - 32;
+    const pad = window.innerWidth < 640 ? 16 : 32;
+    const avail = el.clientWidth - pad;
     const targetW = currentMap.data.canvas.width || 1200;
     if (avail > 0 && avail < targetW) {
-      setZoom(Math.max(0.55, Math.min(1, Number((avail / targetW).toFixed(2)))));
+      setZoom(Math.max(0.24, Math.min(1, Number((avail / targetW).toFixed(3)))));
     } else {
       setZoom(1);
     }
@@ -215,7 +216,17 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     if (!loading && currentMap) {
       fitCanvasToContainer();
     }
-  }, [loading, activeId]);
+  }, [loading, activeId, editMode]);
+
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el || !currentMap) return;
+    const ro = new ResizeObserver(() => {
+      fitCanvasToContainer();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeId, loading]);
 
   const enterEditMode = () => {
     if (!savedActiveMap || !isAdmin) return;
@@ -331,10 +342,90 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     }
   };
 
-  // Unified Drag handlers in Edit Mode (nodes, zones, edge waypoints, edge labels)
+  // Global window pointer listeners so drag & resize stay smooth even if pointer leaves element
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+
+  useEffect(() => {
+    if (!editMode) return;
+    const onMove = (e: PointerEvent) => {
+      if (!dragRef.current) return;
+      const drag = dragRef.current;
+      const zScale = zoomRef.current || 1;
+      const dx = (e.clientX - drag.startClientX) / zScale;
+      const dy = (e.clientY - drag.startClientY) / zScale;
+
+      if (drag.kind === 'zoneResize') {
+        const nextW = Math.max(160, Math.round((drag.origW + dx) / 4) * 4);
+        const nextH = Math.max(110, Math.round((drag.origH + dy) / 4) * 4);
+        updateDraftPayload((p) => ({
+          ...p,
+          zones: p.zones.map((z) =>
+            z.id === drag.zoneId ? { ...z, width: nextW, height: nextH } : z
+          ),
+        }));
+        return;
+      }
+
+      if (drag.kind === 'nodeResize') {
+        const nextW = Math.max(64, Math.round((drag.origW + dx) / 4) * 4);
+        const nextH = Math.max(52, Math.round((drag.origH + dy) / 4) * 4);
+        updateDraftPayload((p) => ({
+          ...p,
+          nodes: p.nodes.map((n) =>
+            n.id === drag.nodeId ? { ...n, width: nextW, height: nextH } : n
+          ),
+        }));
+        return;
+      }
+
+      const nextX = Math.max(8, Math.round((drag.origX + dx) / 4) * 4);
+      const nextY = Math.max(8, Math.round((drag.origY + dy) / 4) * 4);
+
+      if (drag.kind === 'node') {
+        updateDraftPayload((p) => ({
+          ...p,
+          nodes: p.nodes.map((n) => (n.id === drag.nodeId ? { ...n, x: nextX, y: nextY } : n)),
+        }));
+      } else if (drag.kind === 'zone') {
+        updateDraftPayload((p) => ({
+          ...p,
+          zones: p.zones.map((z) => (z.id === drag.zoneId ? { ...z, x: nextX, y: nextY } : z)),
+        }));
+      } else if (drag.kind === 'waypoint') {
+        updateDraftPayload((p) => ({
+          ...p,
+          edges: p.edges.map((ed) => {
+            if (ed.id !== drag.edgeId) return ed;
+            const wps = [...(ed.waypoints || [])];
+            wps[drag.wpIndex] = { x: nextX, y: nextY };
+            return { ...ed, waypoints: wps };
+          }),
+        }));
+      } else if (drag.kind === 'edgeLabel') {
+        updateDraftPayload((p) => ({
+          ...p,
+          edges: p.edges.map((ed) =>
+            ed.id === drag.edgeId ? { ...ed, labelPos: { x: nextX, y: nextY } } : ed
+          ),
+        }));
+      }
+    };
+    const onUp = () => {
+      dragRef.current = null;
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [editMode]);
+
   const handleNodePointerDown = (e: React.PointerEvent, node: GridNode) => {
     if (!editMode) return;
-    // Don't start dragging node when clicking an interactive button inside it (e.g. COS switch)
     if ((e.target as HTMLElement).closest('button')) return;
     e.stopPropagation();
     setSelected({ type: 'node', id: node.id });
@@ -346,7 +437,6 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       origX: node.x,
       origY: node.y,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const handleZonePointerDown = (e: React.PointerEvent, zone: GridZone) => {
@@ -361,7 +451,6 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       origX: zone.x,
       origY: zone.y,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const handleZoneResizePointerDown = (e: React.PointerEvent, zone: GridZone) => {
@@ -376,7 +465,6 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       origW: zone.width,
       origH: zone.height,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const handleNodeResizePointerDown = (e: React.PointerEvent, node: GridNode) => {
@@ -391,7 +479,6 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       origW: node.width,
       origH: node.height,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const handleWaypointPointerDown = (
@@ -413,7 +500,6 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       origX,
       origY,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const handleEdgeLabelPointerDown = (
@@ -433,74 +519,6 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       origX,
       origY,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-
-  const handleCanvasPointerMove = (e: React.PointerEvent) => {
-    if (!editMode || !dragRef.current) return;
-    const drag = dragRef.current;
-    const dx = (e.clientX - drag.startClientX) / zoom;
-    const dy = (e.clientY - drag.startClientY) / zoom;
-
-    if (drag.kind === 'zoneResize') {
-      const nextW = Math.max(160, Math.round((drag.origW + dx) / 4) * 4);
-      const nextH = Math.max(110, Math.round((drag.origH + dy) / 4) * 4);
-      updateDraftPayload((p) => ({
-        ...p,
-        zones: p.zones.map((z) =>
-          z.id === drag.zoneId ? { ...z, width: nextW, height: nextH } : z
-        ),
-      }));
-      return;
-    }
-
-    if (drag.kind === 'nodeResize') {
-      const nextW = Math.max(64, Math.round((drag.origW + dx) / 4) * 4);
-      const nextH = Math.max(52, Math.round((drag.origH + dy) / 4) * 4);
-      updateDraftPayload((p) => ({
-        ...p,
-        nodes: p.nodes.map((n) =>
-          n.id === drag.nodeId ? { ...n, width: nextW, height: nextH } : n
-        ),
-      }));
-      return;
-    }
-
-    const nextX = Math.max(8, Math.round((drag.origX + dx) / 4) * 4);
-    const nextY = Math.max(8, Math.round((drag.origY + dy) / 4) * 4);
-
-    if (drag.kind === 'node') {
-      updateDraftPayload((p) => ({
-        ...p,
-        nodes: p.nodes.map((n) => (n.id === drag.nodeId ? { ...n, x: nextX, y: nextY } : n)),
-      }));
-    } else if (drag.kind === 'zone') {
-      updateDraftPayload((p) => ({
-        ...p,
-        zones: p.zones.map((z) => (z.id === drag.zoneId ? { ...z, x: nextX, y: nextY } : z)),
-      }));
-    } else if (drag.kind === 'waypoint') {
-      updateDraftPayload((p) => ({
-        ...p,
-        edges: p.edges.map((ed) => {
-          if (ed.id !== drag.edgeId) return ed;
-          const wps = [...(ed.waypoints || [])];
-          wps[drag.wpIndex] = { x: nextX, y: nextY };
-          return { ...ed, waypoints: wps };
-        }),
-      }));
-    } else if (drag.kind === 'edgeLabel') {
-      updateDraftPayload((p) => ({
-        ...p,
-        edges: p.edges.map((ed) =>
-          ed.id === drag.edgeId ? { ...ed, labelPos: { x: nextX, y: nextY } } : ed
-        ),
-      }));
-    }
-  };
-
-  const handleCanvasPointerUp = () => {
-    dragRef.current = null;
   };
 
   const handleSelectSwitchPosition = (nodeId: string, posKey: string) => {
@@ -1017,7 +1035,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
+                onClick={() => setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))))}
                 className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
@@ -1067,7 +1085,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
           {/* Scrollable Scaled Stage */}
           <div
             ref={canvasWrapRef}
-            className="overflow-x-auto overflow-y-hidden p-4"
+            className="overflow-x-auto overflow-y-hidden p-2 sm:p-4"
             onClick={() => {
               if (!editMode) setSelected(null);
             }}
@@ -1081,8 +1099,6 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
               }}
             >
               <div
-                onPointerMove={handleCanvasPointerMove}
-                onPointerUp={handleCanvasPointerUp}
                 style={{
                   width: `${canvas.width}px`,
                   height: `${canvas.height}px`,
@@ -1098,19 +1114,21 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   return (
                     <div
                       key={zone.id}
+                      onPointerDown={(e) => handleZonePointerDown(e, zone)}
                       onClick={(e) => {
                         if (!editMode) return;
                         e.stopPropagation();
                         setSelected({ type: 'zone', id: zone.id });
                       }}
                       className={`absolute rounded-2xl border-2 border-dashed transition-colors ${
-                        editMode ? 'cursor-pointer' : ''
+                        editMode ? 'cursor-grab active:cursor-grabbing touch-none select-none' : ''
                       }`}
                       style={{
                         left: zone.x,
                         top: zone.y,
                         width: zone.width,
                         height: zone.height,
+                        zIndex: 5,
                         borderColor: isSelected ? 'var(--c-primary)' : toneStyle.border,
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 38%, transparent)',
                       }}
@@ -1144,7 +1162,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                       {editMode && (
                         <div
                           onPointerDown={(e) => handleZoneResizePointerDown(e, zone)}
-                          className="absolute -bottom-1.5 -right-1.5 h-5 w-5 rounded-md border flex items-center justify-center cursor-nwse-resize select-none shadow-xs"
+                          className="absolute -bottom-1.5 -right-1.5 h-5 w-5 rounded-md border flex items-center justify-center cursor-nwse-resize select-none touch-none shadow-xs"
                           style={{
                             backgroundColor: isSelected ? 'var(--c-primary)' : 'var(--bg-surface)',
                             borderColor: isSelected ? 'var(--c-primary)' : 'var(--border-strong)',
@@ -1172,7 +1190,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   width={canvas.width}
                   height={canvas.height}
                   className="absolute inset-0 pointer-events-none"
-                  style={{ overflow: 'visible' }}
+                  style={{ overflow: 'visible', zIndex: 10 }}
                 >
                   <defs>
                     {(Object.keys(GRID_TONE_STYLES) as GridTone[]).map((tone) => (
@@ -1309,7 +1327,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                         setSelected({ type: 'edge', id: edge.id });
                       }}
                       className={`absolute -translate-x-1/2 -translate-y-1/2 text-center select-none ${
-                        editMode ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'
+                        editMode ? 'cursor-grab active:cursor-grabbing touch-none' : 'pointer-events-none'
                       }`}
                       style={{ left: pos.x, top: pos.y, zIndex: 15 }}
                       title={editMode ? 'Geser untuk memindah posisi label jalur' : undefined}
@@ -1354,7 +1372,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                         setSelected({ type: 'node', id: node.id });
                       }}
                       className={`absolute rounded-xl border select-none flex flex-col justify-between transition-shadow ${
-                        editMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer ui-hover-card'
+                        editMode ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-pointer ui-hover-card'
                       }`}
                       style={{
                         left: node.x,
@@ -1584,7 +1602,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                       {editMode && isSelected && (
                         <div
                           onPointerDown={(e) => handleNodeResizePointerDown(e, node)}
-                          className="absolute -bottom-1.5 -right-1.5 h-4 w-4 rounded border flex items-center justify-center cursor-nwse-resize select-none shadow-xs"
+                          className="absolute -bottom-1.5 -right-1.5 h-4 w-4 rounded border flex items-center justify-center cursor-nwse-resize select-none touch-none shadow-xs"
                           style={{
                             backgroundColor: 'var(--c-primary)',
                             borderColor: 'var(--bg-surface)',
