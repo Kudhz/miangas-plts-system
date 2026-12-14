@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Menu, Search, Bell, Download, RefreshCw, LogOut } from 'lucide-react';
+import { Menu, Search, Bell, Download, RefreshCw, LogOut, Shield } from 'lucide-react';
 import { api, getAuthToken, setUnauthorizedHandler, type AuthUser } from './api';
 import {
   applyThemeAndPalette,
@@ -90,6 +90,7 @@ export function App() {
     api.logout();
     setAuthUser(null);
     setOverview(null);
+    setPage('overview');
   };
 
   if (authChecking) {
@@ -115,6 +116,17 @@ export function App() {
     );
   }
 
+  const isAdmin = authUser.role === 'admin';
+  const adminOnlyPages: NavPage[] = ['control', 'crm', 'users'];
+
+  const handleSelectPage = (next: NavPage) => {
+    if (adminOnlyPages.includes(next) && !isAdmin) {
+      setPage('overview');
+      return;
+    }
+    setPage(next);
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchQuery.toLowerCase().trim();
@@ -123,16 +135,13 @@ export function App() {
       setPage('reports');
     } else if (q.includes('fasa') || q.includes('bms') || q.includes('pv') || q.includes('tegangan')) {
       setPage('diagnostics');
-    } else if (q.includes('control') || q.includes('setting') || q.includes('tou') || q.includes('mode')) {
+    } else if (isAdmin && (q.includes('control') || q.includes('setting') || q.includes('tou') || q.includes('mode'))) {
       setPage('control');
-    } else if (q.includes('tiket') || q.includes('crm') || q.includes('pic') || q.includes('audit')) {
+    } else if (isAdmin && (q.includes('tiket') || q.includes('crm') || q.includes('pic') || q.includes('audit'))) {
       setPage('crm');
     } else if (q.includes('api') || q.includes('token') || q.includes('cache')) {
       setPage('system');
-    } else if (
-      authUser.role === 'admin' &&
-      (q.includes('user') || q.includes('admin') || q.includes('akun'))
-    ) {
+    } else if (isAdmin && (q.includes('user') || q.includes('admin') || q.includes('akun'))) {
       setPage('users');
     } else if (
       q.includes('profil') ||
@@ -157,7 +166,7 @@ export function App() {
     >
       <Sidebar
         active={page}
-        onSelect={setPage}
+        onSelect={handleSelectPage}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         userRole={authUser.role}
@@ -252,20 +261,22 @@ export function App() {
               onPalettesChange={setPalettes}
             />
 
-            <button
-              type="button"
-              onClick={() => setPage('crm')}
-              title="Tiket & Audit Log"
-              aria-label="Notifikasi CRM"
-              className="h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <Bell className="h-4 w-4" />
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleSelectPage('crm')}
+                title="Tiket & Audit Log"
+                aria-label="Notifikasi CRM"
+                className="h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <Bell className="h-4 w-4" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -335,8 +346,34 @@ export function App() {
               )}
               {page === 'reports' && <ReportsPage theme={theme} />}
               {page === 'diagnostics' && overview && <DiagnosticsPage data={overview} />}
-              {page === 'control' && <ControlPage inverterSn={overview?.inverterSn ?? null} />}
-              {page === 'crm' && <CrmPage />}
+              {page === 'control' &&
+                (isAdmin ? (
+                  <ControlPage inverterSn={overview?.inverterSn ?? null} />
+                ) : (
+                  <div className="scada-card p-8 text-center space-y-2">
+                    <Shield className="h-8 w-8 mx-auto" style={{ color: 'var(--c-error)' }} />
+                    <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+                      Akses Terbatas (Khusus Admin)
+                    </h2>
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Halaman Inverter Control hanya dapat diakses oleh Administrator.
+                    </p>
+                  </div>
+                ))}
+              {page === 'crm' &&
+                (isAdmin ? (
+                  <CrmPage />
+                ) : (
+                  <div className="scada-card p-8 text-center space-y-2">
+                    <Shield className="h-8 w-8 mx-auto" style={{ color: 'var(--c-error)' }} />
+                    <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+                      Akses Terbatas (Khusus Admin)
+                    </h2>
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Halaman CRM & Maintenance hanya dapat diakses oleh Administrator.
+                    </p>
+                  </div>
+                ))}
               {page === 'system' && <SystemPage onForceRefresh={() => fetchOverview(true)} />}
               {page === 'users' && (
                 <AdminUsersPage

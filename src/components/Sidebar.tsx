@@ -30,11 +30,12 @@ const PRIMARY_MENU: Array<{
   id: NavPage;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  adminOnly?: boolean;
 }> = [
   { id: 'overview', label: 'Dashboard', icon: LayoutGrid },
   { id: 'reports', label: 'Laporan & Export', icon: BarChart3 },
   { id: 'diagnostics', label: '3-Phase & BMS', icon: Cpu },
-  { id: 'control', label: 'Inverter Control', icon: Sliders },
+  { id: 'control', label: 'Inverter Control', icon: Sliders, adminOnly: true },
 ];
 
 const OPS_MENU: Array<{
@@ -43,7 +44,7 @@ const OPS_MENU: Array<{
   icon: React.ComponentType<{ className?: string }>;
   adminOnly?: boolean;
 }> = [
-  { id: 'crm', label: 'CRM & Maintenance', icon: ClipboardList },
+  { id: 'crm', label: 'CRM & Maintenance', icon: ClipboardList, adminOnly: true },
   { id: 'system', label: 'API & System', icon: Server },
   { id: 'users', label: 'Manajemen User', icon: Users, adminOnly: true },
   { id: 'settings', label: 'Pengaturan Akun', icon: UserCog },
@@ -154,7 +155,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             Monitoring & Energi
           </div>
           <div className="space-y-1">
-            {PRIMARY_MENU.map((item) =>
+            {PRIMARY_MENU.filter((item) => !item.adminOnly || userRole === 'admin').map((item) =>
               renderItem(
                 item,
                 item.id === 'diagnostics' && rawCount ? rawCount : undefined

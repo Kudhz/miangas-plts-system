@@ -57,7 +57,7 @@ const EMPTY_FORM: UserFormState = {
 
 const ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin (Akses Penuh)' },
-  { value: 'operator', label: 'Operator (Monitoring & Kontrol)' },
+  { value: 'operator', label: 'Operator (Monitoring & Laporan)' },
   { value: 'viewer', label: 'Viewer (Read-Only)' },
 ];
 
@@ -354,7 +354,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
         {[
           { label: 'Total User', value: stats.total, sub: 'Semua akun terdaftar' },
           { label: 'Administrator', value: stats.admins, sub: 'Akses penuh sistem' },
-          { label: 'Operator PLTS', value: stats.operators, sub: 'Monitoring & kontrol' },
+          { label: 'Operator PLTS', value: stats.operators, sub: 'Monitoring & laporan' },
           { label: 'Akun Aktif', value: stats.active, sub: `${stats.total - stats.active} nonaktif` },
         ].map((card) => (
           <div key={card.label} className="scada-card p-4">

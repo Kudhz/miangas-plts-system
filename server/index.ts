@@ -62,6 +62,17 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   next();
 }
 
+function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (req.user?.role !== 'admin') {
+    res.status(403).json({
+      ok: false,
+      error: 'Akses ditolak. Fitur ini khusus Administrator.',
+    });
+    return;
+  }
+  next();
+}
+
 // === PUBLIC AUTH ROUTES ===
 app.post('/api/auth/login', async (req, res) => {
   try {
@@ -363,9 +374,9 @@ app.get('/api/status', (_req, res) => {
 
 // Protect all operational endpoints below
 app.use('/api/overview', requireAuth);
-app.use('/api/config', requireAuth);
-app.use('/api/control', requireAuth);
-app.use('/api/crm', requireAuth);
+app.use('/api/config', requireAuth, requireAdmin);
+app.use('/api/control', requireAuth, requireAdmin);
+app.use('/api/crm', requireAuth, requireAdmin);
 app.use('/api/reports', requireAuth);
 
 // Live Overview & Telemetry
