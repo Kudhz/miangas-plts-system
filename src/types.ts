@@ -1,0 +1,205 @@
+export type NavPage = 'overview' | 'reports' | 'diagnostics' | 'control' | 'crm' | 'system';
+
+export type ThemeMode = 'light' | 'dark';
+
+export interface EnergyReportRow {
+  label: string;
+  year: number;
+  month: number;
+  day: number;
+  productionKwh: number;
+  consumptionKwh: number;
+  peakLoadW: number;
+  peakPvW: number | null;
+  peakSource: 'actual_intraday' | 'estimated_avg';
+  chargeKwh: number;
+  dischargeKwh: number;
+  gridExportKwh: number;
+  gridImportKwh: number;
+  fullPowerHours: number;
+}
+
+export interface EnergyReportResponse {
+  stationId: number;
+  period: 'daily' | 'monthly';
+  year: number;
+  month: number | null;
+  generatedAt: string;
+  totals: {
+    productionKwh: number;
+    consumptionKwh: number;
+    chargeKwh: number;
+    dischargeKwh: number;
+    maxPeakLoadW: number;
+    avgDailyKwh: number;
+  };
+  rows: EnergyReportRow[];
+}
+
+export interface IntradayResponse {
+  date: string;
+  peakLoadW: number;
+  peakPvW: number;
+  avgLoadW: number;
+  points: Array<{
+    time: string;
+    timestamp: number;
+    pvW: number;
+    loadW: number;
+    batteryW: number;
+    soc: number;
+  }>;
+}
+
+export interface TelemetryPoint {
+  timestamp: number;
+  label: string;
+  pvW: number;
+  loadW: number;
+  batteryW: number;
+  soc: number;
+  l1W: number;
+  l2W: number;
+  l3W: number;
+}
+
+export interface OverviewResponse {
+  fetchedAt: number;
+  cached: boolean;
+  cacheTtlSeconds: number;
+  station: {
+    id: number;
+    name: string;
+    locationAddress: string;
+    locationLat: number;
+    locationLng: number;
+    type: string;
+    gridInterconnectionType: string;
+    installedCapacityKwp: number;
+    timezone: string;
+    lastUpdateTime: number;
+  } | null;
+  devices: Array<{
+    deviceSn: string;
+    deviceId: number;
+    deviceType: string;
+    connectStatus: number;
+    collectionTime: number;
+    productId: string;
+  }>;
+  inverterSn: string | null;
+  summary: {
+    generationPowerW: number;
+    consumptionPowerW: number;
+    batteryPowerW: number;
+    batterySoc: number;
+    gridPowerW: number;
+    generatorPowerW: number;
+    ratedPowerW: number;
+    dailyProductionKwh: number;
+    totalProductionKwh: number;
+    dailyConsumptionKwh: number;
+    totalConsumptionKwh: number;
+    dailyChargeKwh: number;
+    dailyDischargeKwh: number;
+    totalChargeKwh: number;
+    totalDischargeKwh: number;
+  };
+  pvStrings: Array<{
+    index: number;
+    voltageV: number;
+    currentA: number;
+    powerW: number;
+  }>;
+  phases: Array<{
+    phase: 'L1 (R)' | 'L2 (S)' | 'L3 (T)';
+    gridVoltageV: number;
+    gridCurrentA: number;
+    loadVoltageV: number;
+    loadPowerW: number;
+    genVoltageV: number;
+    genPowerW: number;
+  }>;
+  battery: {
+    soc: number;
+    bmsSoc: number;
+    voltageV: number;
+    bmsVoltageV: number;
+    currentA: number;
+    bmsCurrentA: number;
+    powerW: number;
+    temperatureC: number;
+    ratedCapacityAh: number;
+    chargeVoltageV: number;
+  };
+  system: {
+    frequencyHz: number;
+    acTemperatureC: number;
+    gridRelayStatus: string;
+    firmwareMain: string;
+    firmwareHmi: string;
+    protocolVersion: string;
+    upsLoadPowerW: number;
+  };
+  rawCount: number;
+  history: TelemetryPoint[];
+}
+
+export interface InverterConfigResponse {
+  deviceSn: string;
+  permissionGranted: boolean;
+  permissionCode: string;
+  permissionMessage: string;
+  system: Record<string, unknown>;
+  battery: Record<string, unknown>;
+  tou: Record<string, unknown>;
+}
+
+export interface MaintenanceTicket {
+  id: string;
+  title: string;
+  category: 'Preventive' | 'Inverter' | 'Battery' | 'Grid/Gen' | 'Inspection';
+  priority: 'Low' | 'Medium' | 'High' | 'Critical';
+  status: 'Open' | 'In Progress' | 'Resolved';
+  assignee: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SiteContact {
+  id: string;
+  name: string;
+  role: string;
+  phone: string;
+  email: string;
+  organization: string;
+}
+
+export interface ControlAuditLog {
+  id: string;
+  timestamp: string;
+  deviceSn: string;
+  action: string;
+  endpoint: string;
+  payload: Record<string, unknown>;
+  operator: string;
+  success: boolean;
+  responseCode?: string;
+  responseMessage?: string;
+}
+
+export interface ApiStatusResponse {
+  ok: boolean;
+  serverTime: string;
+  deye: {
+    configured: boolean;
+    baseUrl: string;
+    hasActiveToken: boolean;
+    tokenExpiresAt: number | null;
+    cacheActive: boolean;
+    lastFetchedAt: number | null;
+    cacheTtlSeconds: number;
+    lastApiError: string | null;
+  };
+}

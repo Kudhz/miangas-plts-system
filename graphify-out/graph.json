@@ -1,0 +1,425 @@
+{
+  "generatedBy": "ts-ast-graphify-fallback",
+  "nodes": [
+    {
+      "id": "file:server/crmStore.ts",
+      "label": "crmStore.ts",
+      "type": "file",
+      "community": "Backend API & Storage",
+      "source_file": "server/crmStore.ts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "class:server/crmStore.ts:CrmStore",
+      "label": "CrmStore",
+      "type": "class",
+      "community": "Backend API & Storage",
+      "source_file": "server/crmStore.ts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:server/deyeClient.ts",
+      "label": "deyeClient.ts",
+      "type": "file",
+      "community": "Backend API & Storage",
+      "source_file": "server/deyeClient.ts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "class:server/deyeClient.ts:DeyeCloudClient",
+      "label": "DeyeCloudClient",
+      "type": "class",
+      "community": "Backend API & Storage",
+      "source_file": "server/deyeClient.ts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:server/index.ts",
+      "label": "index.ts",
+      "type": "file",
+      "community": "Backend API & Storage",
+      "source_file": "server/index.ts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/App.tsx",
+      "label": "App.tsx",
+      "type": "file",
+      "community": "Frontend Core & Types",
+      "source_file": "src/App.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "fn:src/App.tsx:App",
+      "label": "App",
+      "type": "function",
+      "community": "Frontend Core & Types",
+      "source_file": "src/App.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/api.ts",
+      "label": "api.ts",
+      "type": "file",
+      "community": "Frontend Core & Types",
+      "source_file": "src/api.ts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "fn:src/api.ts:request",
+      "label": "request",
+      "type": "function",
+      "community": "Frontend Core & Types",
+      "source_file": "src/api.ts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "export:src/api.ts:api",
+      "label": "api",
+      "type": "export",
+      "community": "Frontend Core & Types",
+      "source_file": "src/api.ts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/components/ControlPage.tsx",
+      "label": "ControlPage.tsx",
+      "type": "file",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/ControlPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "export:src/components/ControlPage.tsx:ControlPage",
+      "label": "ControlPage",
+      "type": "export",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/ControlPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/components/CrmPage.tsx",
+      "label": "CrmPage.tsx",
+      "type": "file",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/CrmPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "export:src/components/CrmPage.tsx:CrmPage",
+      "label": "CrmPage",
+      "type": "export",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/CrmPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/components/DiagnosticsPage.tsx",
+      "label": "DiagnosticsPage.tsx",
+      "type": "file",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/DiagnosticsPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "export:src/components/DiagnosticsPage.tsx:DiagnosticsPage",
+      "label": "DiagnosticsPage",
+      "type": "export",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/DiagnosticsPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/components/EnergyFlowPanel.tsx",
+      "label": "EnergyFlowPanel.tsx",
+      "type": "file",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/EnergyFlowPanel.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "export:src/components/EnergyFlowPanel.tsx:EnergyFlowPanel",
+      "label": "EnergyFlowPanel",
+      "type": "export",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/EnergyFlowPanel.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/components/OverviewPage.tsx",
+      "label": "OverviewPage.tsx",
+      "type": "file",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/OverviewPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "export:src/components/OverviewPage.tsx:OverviewPage",
+      "label": "OverviewPage",
+      "type": "export",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/OverviewPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/components/Sidebar.tsx",
+      "label": "Sidebar.tsx",
+      "type": "file",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/Sidebar.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "export:src/components/Sidebar.tsx:Sidebar",
+      "label": "Sidebar",
+      "type": "export",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/Sidebar.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/components/SystemPage.tsx",
+      "label": "SystemPage.tsx",
+      "type": "file",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/SystemPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "export:src/components/SystemPage.tsx:SystemPage",
+      "label": "SystemPage",
+      "type": "export",
+      "community": "Frontend UI Modules",
+      "source_file": "src/components/SystemPage.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/main.tsx",
+      "label": "main.tsx",
+      "type": "file",
+      "community": "Frontend Core & Types",
+      "source_file": "src/main.tsx",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "id": "file:src/types.ts",
+      "label": "types.ts",
+      "type": "file",
+      "community": "Frontend Core & Types",
+      "source_file": "src/types.ts",
+      "confidence": "EXTRACTED"
+    }
+  ],
+  "edges": [
+    {
+      "source": "file:server/crmStore.ts",
+      "target": "class:server/crmStore.ts:CrmStore",
+      "relation": "defines",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:server/deyeClient.ts",
+      "target": "class:server/deyeClient.ts:DeyeCloudClient",
+      "relation": "defines",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:server/index.ts",
+      "target": "file:server/deyeClient.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:server/index.ts",
+      "target": "file:server/crmStore.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "file:src/api.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "file:src/components/Sidebar.tsx",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "file:src/components/OverviewPage.tsx",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "file:src/components/DiagnosticsPage.tsx",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "file:src/components/ControlPage.tsx",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "file:src/components/CrmPage.tsx",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "file:src/components/SystemPage.tsx",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/App.tsx",
+      "target": "fn:src/App.tsx:App",
+      "relation": "defines",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/api.ts",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/api.ts",
+      "target": "fn:src/api.ts:request",
+      "relation": "defines",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/api.ts",
+      "target": "export:src/api.ts:api",
+      "relation": "exports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/ControlPage.tsx",
+      "target": "file:src/api.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/ControlPage.tsx",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/ControlPage.tsx",
+      "target": "export:src/components/ControlPage.tsx:ControlPage",
+      "relation": "exports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/CrmPage.tsx",
+      "target": "file:src/api.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/CrmPage.tsx",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/CrmPage.tsx",
+      "target": "export:src/components/CrmPage.tsx:CrmPage",
+      "relation": "exports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/DiagnosticsPage.tsx",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/DiagnosticsPage.tsx",
+      "target": "export:src/components/DiagnosticsPage.tsx:DiagnosticsPage",
+      "relation": "exports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/EnergyFlowPanel.tsx",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/EnergyFlowPanel.tsx",
+      "target": "export:src/components/EnergyFlowPanel.tsx:EnergyFlowPanel",
+      "relation": "exports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/OverviewPage.tsx",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/OverviewPage.tsx",
+      "target": "file:src/components/EnergyFlowPanel.tsx",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/OverviewPage.tsx",
+      "target": "export:src/components/OverviewPage.tsx:OverviewPage",
+      "relation": "exports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/Sidebar.tsx",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/Sidebar.tsx",
+      "target": "export:src/components/Sidebar.tsx:Sidebar",
+      "relation": "exports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/SystemPage.tsx",
+      "target": "file:src/api.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/SystemPage.tsx",
+      "target": "file:src/types.ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/components/SystemPage.tsx",
+      "target": "export:src/components/SystemPage.tsx:SystemPage",
+      "relation": "exports",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "file:src/main.tsx",
+      "target": "file:src/App.tsx",
+      "relation": "imports",
+      "confidence": "EXTRACTED"
+    }
+  ]
+}

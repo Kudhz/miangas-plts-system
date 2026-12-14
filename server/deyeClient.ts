@@ -1,0 +1,635 @@
+import crypto from 'crypto';
+
+export interface DeyeConfig {
+  baseUrl: string;
+  appId: string;
+  appSecret: string;
+  email: string;
+  password: string;
+  cacheTtlMs: number;
+}
+
+export interface TelemetryMap {
+  [key: string]: { value: string; unit: string | null };
+}
+
+export interface ParsedOverview {
+  fetchedAt: number;
+  cached: boolean;
+  cacheTtlSeconds: number;
+  station: {
+    id: number;
+    name: string;
+    locationAddress: string;
+    locationLat: number;
+    locationLng: number;
+    type: string;
+    gridInterconnectionType: string;
+    installedCapacityKwp: number;
+    timezone: string;
+    lastUpdateTime: number;
+  } | null;
+  devices: Array<{
+    deviceSn: string;
+    deviceId: number;
+    deviceType: string;
+    connectStatus: number;
+    collectionTime: number;
+    productId: string;
+  }>;
+  inverterSn: string | null;
+  summary: {
+    generationPowerW: number;
+    consumptionPowerW: number;
+    batteryPowerW: number;
+    batterySoc: number;
+    gridPowerW: number;
+    generatorPowerW: number;
+    ratedPowerW: number;
+    dailyProductionKwh: number;
+    totalProductionKwh: number;
+    dailyConsumptionKwh: number;
+    totalConsumptionKwh: number;
+    dailyChargeKwh: number;
+    dailyDischargeKwh: number;
+    totalChargeKwh: number;
+    totalDischargeKwh: number;
+  };
+  pvStrings: Array<{
+    index: number;
+    voltageV: number;
+    currentA: number;
+    powerW: number;
+  }>;
+  phases: Array<{
+    phase: 'L1 (R)' | 'L2 (S)' | 'L3 (T)';
+    gridVoltageV: number;
+    gridCurrentA: number;
+    loadVoltageV: number;
+    loadPowerW: number;
+    genVoltageV: number;
+    genPowerW: number;
+  }>;
+  battery: {
+    soc: number;
+    bmsSoc: number;
+    voltageV: number;
+    bmsVoltageV: number;
+    currentA: number;
+    bmsCurrentA: number;
+    powerW: number;
+    temperatureC: number;
+    ratedCapacityAh: number;
+    chargeVoltageV: number;
+  };
+  system: {
+    frequencyHz: number;
+    acTemperatureC: number;
+    gridRelayStatus: string;
+    firmwareMain: string;
+    firmwareHmi: string;
+    protocolVersion: string;
+    upsLoadPowerW: number;
+  };
+  rawCount: number;
+}
+
+const num = (map: TelemetryMap, key: string, fallback = 0): number => {
+  const raw = map[key]?.value;
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+const str = (map: TelemetryMap, key: string, fallback = '-'): string => {
+  return map[key]?.value ?? fallback;
+};
+
+export class DeyeCloudClient {
+  private config: DeyeConfig;
+  private accessToken: string | null = null;
+  private tokenExpiresAt = 0;
+  private overviewCache: { data: ParsedOverview; expiresAt: number } | null = null;
+  private reportCache = new Map<string, { data: unknown; expiresAt: number }>();
+  private lastApiError: string | null = null;
+
+  constructor(config: DeyeConfig) {
+    this.config = config;
+  }
+
+  public getStatus() {
+    return {
+      configured: Boolean(
+        this.config.appId &&
+          this.config.appSecret &&
+          this.config.email &&
+          this.config.password
+      ),
+      baseUrl: this.config.baseUrl,
+      hasActiveToken: Boolean(this.accessToken && Date.now() < this.tokenExpiresAt),
+      tokenExpiresAt: this.tokenExpiresAt || null,
+      cacheActive: Boolean(this.overviewCache && Date.now() < this.overviewCache.expiresAt),
+      lastFetchedAt: this.overviewCache?.data.fetchedAt ?? null,
+      cacheTtlSeconds: Math.round(this.config.cacheTtlMs / 1000),
+      lastApiError: this.lastApiError,
+    };
+  }
+
+  private async getAccessToken(forceRefresh = false): Promise<string> {
+    if (!forceRefresh && this.accessToken && Date.now() < this.tokenExpiresAt - 60_000) {
+      return this.accessToken;
+    }
+
+    const passwordHash = crypto
+      .createHash('sha256')
+      .update(this.config.password)
+      .digest('hex');
+
+    const res = await fetch(
+      `${this.config.baseUrl}/account/token?appId=${encodeURIComponent(this.config.appId)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          appSecret: this.config.appSecret,
+          email: this.config.email,
+          password: passwordHash,
+        }),
+      }
+    );
+
+    const data = (await res.json()) as {
+      success?: boolean;
+      code?: string;
+      msg?: string;
+      accessToken?: string;
+      expiresIn?: string | number;
+    };
+
+    if (!data.success || !data.accessToken) {
+      this.lastApiError = `Auth failed (${data.code ?? res.status}): ${data.msg ?? 'Unknown error'}`;
+      throw new Error(this.lastApiError);
+    }
+
+    const expiresInSec = Number(data.expiresIn ?? 3600);
+    this.accessToken = data.accessToken;
+    this.tokenExpiresAt = Date.now() + expiresInSec * 1000;
+    this.lastApiError = null;
+    return this.accessToken;
+  }
+
+  private async post<T = Record<string, unknown>>(
+    endpoint: string,
+    body: Record<string, unknown>
+  ): Promise<T> {
+    const token = await this.getAccessToken();
+    const res = await fetch(`${this.config.baseUrl}/${endpoint}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+    return (await res.json()) as T;
+  }
+
+  public async getOverview(forceRefresh = false): Promise<ParsedOverview> {
+    if (!forceRefresh && this.overviewCache && Date.now() < this.overviewCache.expiresAt) {
+      return { ...this.overviewCache.data, cached: true };
+    }
+
+    const stData = await this.post<{
+      success?: boolean;
+      code?: string;
+      msg?: string;
+      stationList?: Array<{
+        id: number;
+        name: string;
+        locationAddress: string;
+        locationLat: number;
+        locationLng: number;
+        type: string;
+        gridInterconnectionType: string;
+        installedCapacity: number;
+        regionTimezone: string;
+        deviceListItems?: Array<{
+          deviceSn: string;
+          deviceId: number;
+          deviceType: string;
+          connectStatus: number;
+          collectionTime: number;
+          productId: string;
+        }>;
+      }>;
+    }>('station/listWithDevice', { page: 1, size: 20 });
+
+    if (!stData.success) {
+      this.lastApiError = `station/listWithDevice failed (${stData.code}): ${stData.msg}`;
+      throw new Error(this.lastApiError);
+    }
+
+    const stationRaw = stData.stationList?.[0] ?? null;
+    const devices = stationRaw?.deviceListItems ?? [];
+    const inverter = devices.find((d) => d.deviceType === 'INVERTER') ?? devices[0] ?? null;
+
+    const [stationLatest, deviceLatest] = await Promise.all([
+      stationRaw
+        ? this.post<{
+            success?: boolean;
+            generationPower?: number | null;
+            consumptionPower?: number | null;
+            gridPower?: number | null;
+            batteryPower?: number | null;
+            batterySOC?: number | null;
+            lastUpdateTime?: number;
+          }>('station/latest', { stationId: stationRaw.id })
+        : Promise.resolve(null),
+      inverter
+        ? this.post<{
+            success?: boolean;
+            deviceDataList?: Array<{
+              deviceSn: string;
+              collectionTime: number;
+              dataList?: Array<{ key: string; value: string; unit: string | null }>;
+            }>;
+          }>('device/latest', { deviceList: [inverter.deviceSn] })
+        : Promise.resolve(null),
+    ]);
+
+    const tMap: TelemetryMap = {};
+    const firstDeviceData = deviceLatest?.deviceDataList?.[0];
+    for (const item of firstDeviceData?.dataList ?? []) {
+      tMap[item.key] = { value: item.value, unit: item.unit };
+    }
+
+    const pvStrings = [1, 2, 3, 4].map((idx) => ({
+      index: idx,
+      voltageV: num(tMap, `DCVoltagePV${idx}`),
+      currentA: num(tMap, `DCCurrentPV${idx}`),
+      powerW: num(tMap, `DCPowerPV${idx}`),
+    }));
+
+    const pvTotalW = pvStrings.reduce((acc, s) => acc + s.powerW, 0);
+
+    const parsed: ParsedOverview = {
+      fetchedAt: Date.now(),
+      cached: false,
+      cacheTtlSeconds: Math.round(this.config.cacheTtlMs / 1000),
+      station: stationRaw
+        ? {
+            id: stationRaw.id,
+            name: stationRaw.name,
+            locationAddress: stationRaw.locationAddress?.trim() || '-',
+            locationLat: stationRaw.locationLat,
+            locationLng: stationRaw.locationLng,
+            type: stationRaw.type,
+            gridInterconnectionType: stationRaw.gridInterconnectionType,
+            installedCapacityKwp: stationRaw.installedCapacity,
+            timezone: stationRaw.regionTimezone,
+            lastUpdateTime:
+              stationLatest?.lastUpdateTime ??
+              firstDeviceData?.collectionTime ??
+              Math.floor(Date.now() / 1000),
+          }
+        : null,
+      devices,
+      inverterSn: inverter?.deviceSn ?? null,
+      summary: {
+        generationPowerW: stationLatest?.generationPower ?? pvTotalW,
+        consumptionPowerW:
+          stationLatest?.consumptionPower ?? num(tMap, 'TotalConsumptionPower'),
+        batteryPowerW: stationLatest?.batteryPower ?? num(tMap, 'BatteryPower'),
+        batterySoc: stationLatest?.batterySOC ?? num(tMap, 'SOC'),
+        gridPowerW: stationLatest?.gridPower ?? 0,
+        generatorPowerW: num(tMap, 'TotalGeneratorPower'),
+        ratedPowerW: num(tMap, 'RatedPower', 20000),
+        dailyProductionKwh: num(tMap, 'DailyActiveProduction'),
+        totalProductionKwh: num(tMap, 'TotalActiveProduction'),
+        dailyConsumptionKwh: num(tMap, 'DailyConsumption'),
+        totalConsumptionKwh: num(tMap, 'TotalConsumption'),
+        dailyChargeKwh: num(tMap, 'DailyChargingEnergy'),
+        dailyDischargeKwh: num(tMap, 'DailyDischargingEnergy'),
+        totalChargeKwh: num(tMap, 'TotalChargeEnergy'),
+        totalDischargeKwh: num(tMap, 'TotalDischargeEnergy'),
+      },
+      pvStrings,
+      phases: [
+        {
+          phase: 'L1 (R)',
+          gridVoltageV: num(tMap, 'ACVoltageRUA'),
+          gridCurrentA: num(tMap, 'ACCurrentRUA'),
+          loadVoltageV: num(tMap, 'LoadVoltageL1'),
+          loadPowerW: num(tMap, 'LoadPowerL1'),
+          genVoltageV: num(tMap, 'GenVoltageL1'),
+          genPowerW: num(tMap, 'GenPowerL1'),
+        },
+        {
+          phase: 'L2 (S)',
+          gridVoltageV: num(tMap, 'ACVoltageSVB'),
+          gridCurrentA: num(tMap, 'ACCurrentSVB'),
+          loadVoltageV: num(tMap, 'LoadVoltageL2'),
+          loadPowerW: num(tMap, 'LoadPowerL2'),
+          genVoltageV: num(tMap, 'GenVoltageL2'),
+          genPowerW: num(tMap, 'GenPowerL2'),
+        },
+        {
+          phase: 'L3 (T)',
+          gridVoltageV: num(tMap, 'ACVoltageTWC'),
+          gridCurrentA: num(tMap, 'ACCurrentTWC'),
+          loadVoltageV: num(tMap, 'LoadVoltageL3'),
+          loadPowerW: num(tMap, 'LoadPowerL3'),
+          genVoltageV: num(tMap, 'GenVoltageL3'),
+          genPowerW: num(tMap, 'GenPowerL3'),
+        },
+      ],
+      battery: {
+        soc: num(tMap, 'SOC'),
+        bmsSoc: num(tMap, 'BMSSOC'),
+        voltageV: num(tMap, 'BatteryVoltage'),
+        bmsVoltageV: num(tMap, 'BMSVoltage'),
+        currentA: num(tMap, 'BatteryTotalCurrent'),
+        bmsCurrentA: num(tMap, 'BMSCurrent'),
+        powerW: num(tMap, 'BatteryPower'),
+        temperatureC: num(tMap, 'Temperature- Battery'),
+        ratedCapacityAh: num(tMap, 'BatteryRatedCapacity'),
+        chargeVoltageV: num(tMap, 'BMSChargeVoltage'),
+      },
+      system: {
+        frequencyHz: num(tMap, 'LoadFrequency', num(tMap, 'ACOutputFrequencyR', 50)),
+        acTemperatureC: num(tMap, 'AC Temperature'),
+        gridRelayStatus: str(tMap, 'GridRelayStatus'),
+        firmwareMain: str(tMap, 'MAIN'),
+        firmwareHmi: str(tMap, 'HMI'),
+        protocolVersion: str(tMap, 'ProtocolVersion'),
+        upsLoadPowerW: num(tMap, 'UPSLoadPower'),
+      },
+      rawCount: Object.keys(tMap).length,
+    };
+
+    this.overviewCache = {
+      data: parsed,
+      expiresAt: Date.now() + this.config.cacheTtlMs,
+    };
+    this.lastApiError = null;
+    return parsed;
+  }
+
+  public async getInverterConfigs(deviceSn: string) {
+    const [system, battery, tou] = await Promise.all([
+      this.post<{ success?: boolean; code?: string; msg?: string; [k: string]: unknown }>(
+        'config/system',
+        { deviceSn }
+      ),
+      this.post<{ success?: boolean; code?: string; msg?: string; [k: string]: unknown }>(
+        'config/battery',
+        { deviceSn }
+      ),
+      this.post<{ success?: boolean; code?: string; msg?: string; [k: string]: unknown }>(
+        'config/tou',
+        { deviceSn }
+      ),
+    ]);
+
+    const permissionDenied =
+      system.code === '2101042' ||
+      battery.code === '2101042' ||
+      tou.code === '2101042';
+
+    return {
+      deviceSn,
+      permissionGranted: !permissionDenied && Boolean(system.success || battery.success || tou.success),
+      permissionCode: permissionDenied ? '2101042' : system.code ?? '1000000',
+      permissionMessage: permissionDenied
+        ? 'Akun/App belum memiliki izin Commission Control aktif di DeyeCloud (code 2101042: auth no operation permission).'
+        : 'Commission Control aktif.',
+      system,
+      battery,
+      tou,
+    };
+  }
+
+  public async sendControlCommand(
+    endpoint: string,
+    payload: Record<string, unknown>
+  ): Promise<{ success: boolean; code?: string; msg?: string; requestId?: string; raw: unknown }> {
+    const res = await this.post<{
+      success?: boolean;
+      code?: string;
+      msg?: string;
+      requestId?: string;
+    }>(endpoint, payload);
+
+    return {
+      success: Boolean(res.success),
+      code: res.code,
+      msg: res.msg,
+      requestId: res.requestId,
+      raw: res,
+    };
+  }
+
+  public async getIntradayPoints(stationId: number, dateStr: string) {
+    const cacheKey = `intraday:${stationId}:${dateStr}`;
+    const hit = this.reportCache.get(cacheKey);
+    if (hit && Date.now() < hit.expiresAt) {
+      return hit.data as {
+        date: string;
+        peakLoadW: number;
+        peakPvW: number;
+        avgLoadW: number;
+        points: Array<{
+          time: string;
+          timestamp: number;
+          pvW: number;
+          loadW: number;
+          batteryW: number;
+          soc: number;
+        }>;
+      };
+    }
+
+    const startDate = new Date(`${dateStr}T00:00:00Z`);
+    const nextDate = new Date(startDate.getTime() + 86_400_000).toISOString().slice(0, 10);
+
+    const res = await this.post<{
+      success?: boolean;
+      stationDataItems?: Array<{
+        generationPower?: number | null;
+        consumptionPower?: number | null;
+        batteryPower?: number | null;
+        batterySOC?: number | null;
+        timeStamp?: number | null;
+      }>;
+    }>('station/history', {
+      stationId,
+      granularity: 1,
+      startAt: dateStr,
+      endAt: nextDate,
+    });
+
+    const items = res.stationDataItems ?? [];
+    const points = items.map((it) => {
+      const ts = (it.timeStamp ?? 0) * 1000;
+      const label = ts
+        ? new Date(ts).toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })
+        : '-';
+      return {
+        time: label,
+        timestamp: ts,
+        pvW: Number(it.generationPower ?? 0),
+        loadW: Number(it.consumptionPower ?? 0),
+        batteryW: Number(it.batteryPower ?? 0),
+        soc: Number(it.batterySOC ?? 0),
+      };
+    });
+
+    const peakLoadW = points.length ? Math.max(...points.map((p) => p.loadW)) : 0;
+    const peakPvW = points.length ? Math.max(...points.map((p) => p.pvW)) : 0;
+    const avgLoadW = points.length
+      ? Math.round(points.reduce((a, b) => a + b.loadW, 0) / points.length)
+      : 0;
+
+    const result = { date: dateStr, peakLoadW, peakPvW, avgLoadW, points };
+    this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 180_000 });
+    return result;
+  }
+
+  public async getEnergyReport(
+    stationId: number,
+    period: 'daily' | 'monthly',
+    year: number,
+    month?: number
+  ) {
+    const m = month ?? new Date().getUTCMonth() + 1;
+    const cacheKey = `report:${stationId}:${period}:${year}:${m}`;
+    const hit = this.reportCache.get(cacheKey);
+    if (hit && Date.now() < hit.expiresAt) {
+      return hit.data;
+    }
+
+    let body: Record<string, unknown>;
+    if (period === 'daily') {
+      const mm = String(m).padStart(2, '0');
+      const lastDay = new Date(Date.UTC(year, m, 0)).getUTCDate();
+      body = {
+        stationId,
+        granularity: 2,
+        startAt: `${year}-${mm}-01`,
+        endAt: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
+      };
+    } else {
+      body = {
+        stationId,
+        granularity: 3,
+        startAt: `${year}-01`,
+        endAt: `${year}-12`,
+      };
+    }
+
+    const res = await this.post<{
+      success?: boolean;
+      code?: string;
+      msg?: string;
+      stationDataItems?: Array<{
+        year: number;
+        month: number;
+        day: number;
+        generationValue?: number | null;
+        consumptionValue?: number | null;
+        chargeValue?: number | null;
+        dischargeValue?: number | null;
+        gridValue?: number | null;
+        purchaseValue?: number | null;
+        fullPowerHours?: number | null;
+        generationRatio?: number | null;
+      }>;
+    }>('station/history', body);
+
+    const rawItems = res.stationDataItems ?? [];
+
+    // Enrich daily rows with actual peak load from intraday (capped to last 7 days to preserve API quota)
+    const rows = await Promise.all(
+      rawItems.map(async (it, idx) => {
+        const mm = String(it.month).padStart(2, '0');
+        const dd = String(it.day).padStart(2, '0');
+        const label = period === 'daily' ? `${it.year}-${mm}-${dd}` : `${it.year}-${mm}`;
+        const productionKwh = Number(it.generationValue ?? 0);
+        const consumptionKwh = Number(it.consumptionValue ?? 0);
+        const chargeKwh = Number(it.chargeValue ?? 0);
+        const dischargeKwh = Number(it.dischargeValue ?? 0);
+        const gridExportKwh = Number(it.gridValue ?? 0);
+        const gridImportKwh = Number(it.purchaseValue ?? 0);
+        const fullPowerHours = Number(it.fullPowerHours ?? 0);
+
+        let peakLoadW: number | null = null;
+        let peakPvW: number | null = null;
+        let peakSource: 'actual_intraday' | 'estimated_avg' = 'estimated_avg';
+
+        if (period === 'daily' && idx >= rawItems.length - 7) {
+          try {
+            const intra = await this.getIntradayPoints(stationId, label);
+            if (intra.points.length > 0) {
+              peakLoadW = intra.peakLoadW;
+              peakPvW = intra.peakPvW;
+              peakSource = 'actual_intraday';
+            }
+          } catch {
+            // fallback to estimate below
+          }
+        }
+
+        if (peakLoadW === null) {
+          // Estimasi rata-rata beban (Wh / jam operasi) jika intraday tidak tersedia
+          const hours = period === 'daily' ? 24 : 24 * 30;
+          peakLoadW = Math.round((consumptionKwh * 1000) / hours);
+        }
+
+        return {
+          label,
+          year: it.year,
+          month: it.month,
+          day: it.day,
+          productionKwh: Number(productionKwh.toFixed(2)),
+          consumptionKwh: Number(consumptionKwh.toFixed(2)),
+          peakLoadW,
+          peakPvW,
+          peakSource,
+          chargeKwh: Number(chargeKwh.toFixed(2)),
+          dischargeKwh: Number(dischargeKwh.toFixed(2)),
+          gridExportKwh: Number(gridExportKwh.toFixed(2)),
+          gridImportKwh: Number(gridImportKwh.toFixed(2)),
+          fullPowerHours: Number(fullPowerHours.toFixed(2)),
+        };
+      })
+    );
+
+    const totals = {
+      productionKwh: Number(rows.reduce((a, r) => a + r.productionKwh, 0).toFixed(2)),
+      consumptionKwh: Number(rows.reduce((a, r) => a + r.consumptionKwh, 0).toFixed(2)),
+      chargeKwh: Number(rows.reduce((a, r) => a + r.chargeKwh, 0).toFixed(2)),
+      dischargeKwh: Number(rows.reduce((a, r) => a + r.dischargeKwh, 0).toFixed(2)),
+      maxPeakLoadW: rows.length ? Math.max(...rows.map((r) => r.peakLoadW)) : 0,
+      avgDailyKwh: rows.length
+        ? Number((rows.reduce((a, r) => a + r.productionKwh, 0) / rows.length).toFixed(2))
+        : 0,
+    };
+
+    const result = {
+      stationId,
+      period,
+      year,
+      month: period === 'daily' ? m : null,
+      generatedAt: new Date().toISOString(),
+      totals,
+      rows,
+    };
+
+    this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 180_000 });
+    return result;
+  }
+}

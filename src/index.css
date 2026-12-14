@@ -1,0 +1,271 @@
+@import "tailwindcss";
+
+:root {
+  /* AI Agent Manager 60-30-10 Palette — Light Mode (Default) */
+  --bg-canvas: #f4f6f9;      /* 60% base */
+  --bg-surface: #ffffff;     /* 30% secondary */
+  --bg-subtle: #edf1f7;
+  --bg-elevated: #e3e8f0;
+  --bg-hero: #0b1b36;        /* Deep navy matching #007aff */
+  --bg-hero-card: rgba(255, 255, 255, 0.08);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #5f6b7c;
+  --border-hairline: #dfe5ee;
+  --border-strong: #cbd5e1;
+
+  /* 10% Accent (#007aff) + Semantic Energy Colors */
+  --c-primary: #007aff;
+  --c-primary-light: #60a5fa;
+  --c-primary-bg: rgba(0, 122, 255, 0.10);
+  --c-info: #0284c7;
+  --c-info-bg: rgba(2, 132, 199, 0.10);
+  --c-secondary: #6366f1;
+  --c-secondary-bg: rgba(99, 102, 241, 0.10);
+  --c-success: #16a34a;
+  --c-success-bg: rgba(22, 163, 74, 0.11);
+  --c-warning: #f59e0b;
+  --c-warning-text: #b45309;
+  --c-warning-bg: rgba(245, 158, 11, 0.14);
+  --c-error: #ef4444;
+  --c-error-bg: rgba(239, 68, 68, 0.11);
+
+  /* Aliases across pages */
+  --accent-blue: var(--c-primary);
+  --accent-blue-bg: var(--c-primary-bg);
+  --accent-emerald: var(--c-success);
+  --accent-emerald-bg: var(--c-success-bg);
+  --accent-emerald-border: rgba(22, 163, 74, 0.28);
+  --accent-solar: var(--c-warning-text);
+  --accent-solar-bg: var(--c-warning-bg);
+  --accent-solar-border: rgba(245, 158, 11, 0.35);
+  --accent-load: var(--c-primary);
+  --accent-load-bg: var(--c-primary-bg);
+  --accent-load-border: rgba(0, 122, 255, 0.28);
+  --accent-danger: var(--c-error);
+  --accent-danger-bg: var(--c-error-bg);
+  --accent-danger-border: rgba(239, 68, 68, 0.35);
+  --bg-topology: #f8fafc;
+  --bg-dot: #cbd5e1;
+  --wire-idle: #cbd5e1;
+  --chart-grid: #e2e8f0;
+  --chart-axis: #64748b;
+  --shadow-card: 0 10px 24px -6px rgba(15, 23, 42, 0.07), 0 0 1px 0 rgba(15, 23, 42, 0.12);
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  color-scheme: light;
+}
+
+html.dark {
+  /* AI Agent Manager 60-30-10 Palette — Dark Mode */
+  --bg-canvas: #0a0c10;      /* 60% base */
+  --bg-surface: #131720;     /* 30% secondary */
+  --bg-subtle: #191f2b;
+  --bg-elevated: #222a3a;
+  --bg-hero: #0e192d;
+  --bg-hero-card: rgba(255, 255, 255, 0.06);
+  --text-primary: #f5f7fa;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b95a7;
+  --border-hairline: #222a38;
+  --border-strong: #2f3a4d;
+
+  /* 10% Accent (#2b8aff) + Semantic Energy Colors */
+  --c-primary: #2b8aff;
+  --c-primary-light: #60a5fa;
+  --c-primary-bg: rgba(43, 138, 255, 0.15);
+  --c-info: #38bdf8;
+  --c-info-bg: rgba(56, 189, 248, 0.14);
+  --c-secondary: #818cf8;
+  --c-secondary-bg: rgba(129, 140, 248, 0.15);
+  --c-success: #22c55e;
+  --c-success-bg: rgba(34, 197, 94, 0.14);
+  --c-warning: #fbbf24;
+  --c-warning-text: #fcd34d;
+  --c-warning-bg: rgba(251, 191, 36, 0.15);
+  --c-error: #f87171;
+  --c-error-bg: rgba(248, 113, 113, 0.14);
+
+  --accent-solar: #fcd34d;
+  --bg-topology: #0d1017;
+  --bg-dot: #1f2735;
+  --wire-idle: #2d3748;
+  --chart-grid: #1e2633;
+  --chart-axis: #8b95a7;
+  --shadow-card: 0 12px 28px -6px rgba(0, 0, 0, 0.45), 0 0 1px 0 rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+html, body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+::selection {
+  background-color: var(--c-primary-bg);
+  color: var(--c-primary);
+}
+
+.font-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.scada-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.scada-inset {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+}
+
+.scada-canvas {
+  background-color: var(--bg-topology);
+  background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.scada-input {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.scada-input:focus {
+  outline: none;
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 3px var(--c-primary-bg);
+}
+
+/* Fix native dropdown option visibility in both Light & Dark modes */
+select,
+select option,
+select optgroup {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 2px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes flowForward {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes flowReverse {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 24;
+  }
+}
+
+.fade-enter {
+  animation: fadeIn 160ms ease-out both;
+}
+
+.ui-skeleton {
+  background-color: var(--bg-elevated);
+  border-radius: 8px;
+  animation: skeletonPulse 1.6s ease-in-out infinite;
+}
+
+/* Global subtle hover utilities */
+.ui-hover-surface {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.ui-hover-surface:hover {
+  background-color: var(--bg-subtle) !important;
+  color: var(--text-primary) !important;
+}
+
+.ui-hover-card {
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.ui-hover-card:hover {
+  border-color: var(--border-strong);
+}
+
+.ui-hover-option {
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.ui-hover-option:hover {
+  background-color: var(--bg-subtle);
+}
+
+.scada-panel {
+  transition: border-color 150ms ease, background-color 200ms ease;
+}
+
+table tbody tr {
+  transition: background-color 120ms ease;
+}
+table tbody tr:hover {
+  background-color: var(--bg-subtle);
+}
+
+.flow-forward {
+  stroke-dasharray: 6 6;
+  animation: flowForward 0.9s linear infinite;
+}
+
+.flow-reverse {
+  stroke-dasharray: 6 6;
+  animation: flowReverse 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter,
+  .ui-skeleton,
+  .flow-forward,
+  .flow-reverse {
+    animation: none;
+  }
+}
