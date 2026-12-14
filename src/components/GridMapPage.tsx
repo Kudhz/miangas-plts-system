@@ -128,6 +128,22 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
         origY: number;
       }
     | {
+        kind: 'zoneResize';
+        zoneId: string;
+        startClientX: number;
+        startClientY: number;
+        origW: number;
+        origH: number;
+      }
+    | {
+        kind: 'nodeResize';
+        nodeId: string;
+        startClientX: number;
+        startClientY: number;
+        origW: number;
+        origH: number;
+      }
+    | {
         kind: 'waypoint';
         edgeId: string;
         wpIndex: number;
@@ -348,6 +364,36 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
+  const handleZoneResizePointerDown = (e: React.PointerEvent, zone: GridZone) => {
+    if (!editMode) return;
+    e.stopPropagation();
+    setSelected({ type: 'zone', id: zone.id });
+    dragRef.current = {
+      kind: 'zoneResize',
+      zoneId: zone.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origW: zone.width,
+      origH: zone.height,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handleNodeResizePointerDown = (e: React.PointerEvent, node: GridNode) => {
+    if (!editMode) return;
+    e.stopPropagation();
+    setSelected({ type: 'node', id: node.id });
+    dragRef.current = {
+      kind: 'nodeResize',
+      nodeId: node.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origW: node.width,
+      origH: node.height,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
   const handleWaypointPointerDown = (
     e: React.PointerEvent,
     edgeId: string,
@@ -395,6 +441,31 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     const drag = dragRef.current;
     const dx = (e.clientX - drag.startClientX) / zoom;
     const dy = (e.clientY - drag.startClientY) / zoom;
+
+    if (drag.kind === 'zoneResize') {
+      const nextW = Math.max(160, Math.round((drag.origW + dx) / 4) * 4);
+      const nextH = Math.max(110, Math.round((drag.origH + dy) / 4) * 4);
+      updateDraftPayload((p) => ({
+        ...p,
+        zones: p.zones.map((z) =>
+          z.id === drag.zoneId ? { ...z, width: nextW, height: nextH } : z
+        ),
+      }));
+      return;
+    }
+
+    if (drag.kind === 'nodeResize') {
+      const nextW = Math.max(64, Math.round((drag.origW + dx) / 4) * 4);
+      const nextH = Math.max(52, Math.round((drag.origH + dy) / 4) * 4);
+      updateDraftPayload((p) => ({
+        ...p,
+        nodes: p.nodes.map((n) =>
+          n.id === drag.nodeId ? { ...n, width: nextW, height: nextH } : n
+        ),
+      }));
+      return;
+    }
+
     const nextX = Math.max(8, Math.round((drag.origX + dx) / 4) * 4);
     const nextY = Math.max(8, Math.round((drag.origY + dy) / 4) * 4);
 
@@ -1070,6 +1141,28 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                           {zone.tag}
                         </div>
                       )}
+                      {editMode && (
+                        <div
+                          onPointerDown={(e) => handleZoneResizePointerDown(e, zone)}
+                          className="absolute -bottom-1.5 -right-1.5 h-5 w-5 rounded-md border flex items-center justify-center cursor-nwse-resize select-none shadow-xs"
+                          style={{
+                            backgroundColor: isSelected ? 'var(--c-primary)' : 'var(--bg-surface)',
+                            borderColor: isSelected ? 'var(--c-primary)' : 'var(--border-strong)',
+                            color: isSelected ? '#ffffff' : 'var(--text-muted)',
+                            zIndex: 12,
+                          }}
+                          title="Tarik pojok ini untuk memperbesar / memperkecil zona"
+                        >
+                          <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                            <path
+                              d="M2 8L8 2M5.5 8L8 5.5"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1487,6 +1580,28 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                           {/* Live Telemetry Strip */}
                           {getTelemetryBadge(node)}
                         </>
+                      )}
+                      {editMode && isSelected && (
+                        <div
+                          onPointerDown={(e) => handleNodeResizePointerDown(e, node)}
+                          className="absolute -bottom-1.5 -right-1.5 h-4 w-4 rounded border flex items-center justify-center cursor-nwse-resize select-none shadow-xs"
+                          style={{
+                            backgroundColor: 'var(--c-primary)',
+                            borderColor: 'var(--bg-surface)',
+                            color: '#ffffff',
+                            zIndex: 30,
+                          }}
+                          title="Tarik pojok ini untuk mengubah ukuran card"
+                        >
+                          <svg width="8" height="8" viewBox="0 0 10 10" fill="none">
+                            <path
+                              d="M2 8L8 2M5.5 8L8 5.5"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        </div>
                       )}
                     </div>
                   );
