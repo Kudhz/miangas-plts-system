@@ -227,91 +227,91 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
         </div>
       )}
 
-      {/* 4 Summary Cards (KawanCPNS Style) */}
+      {/* 4 Summary Cards (Compact 2x2 on mobile, 4-col on desktop) */}
       {report && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-          <div className="scada-panel p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-5">
+          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
                 Total Produksi PV
               </span>
               <div
-                className="h-9 w-9 rounded-xl flex items-center justify-center"
+                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
                 style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}
               >
-                <Sun className="h-4 w-4" />
+                <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-3 text-2xl font-bold font-data" style={{ color: 'var(--text-primary)' }}>
+            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
               {report.totals.productionKwh.toLocaleString('id-ID')}{' '}
-              <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
+              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
             </div>
-            <div className="mt-2.5 flex items-center gap-2 text-[11px]">
-              <span className="px-2 py-0.5 rounded-md font-bold" style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}>
+            <div className="mt-2 sm:mt-2.5 flex items-center gap-1.5 text-[10px] sm:text-[11px]">
+              <span className="px-1.5 sm:px-2 py-0.5 rounded-md font-bold" style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}>
                 Avg {report.totals.avgDailyKwh} kWh
               </span>
             </div>
           </div>
 
-          <div className="scada-panel p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
                 Total Pemakaian
               </span>
               <div
-                className="h-9 w-9 rounded-xl flex items-center justify-center"
+                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
                 style={{ backgroundColor: 'var(--c-info-bg)', color: 'var(--c-info)' }}
               >
-                <Zap className="h-4 w-4" />
+                <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-3 text-2xl font-bold font-data" style={{ color: 'var(--text-primary)' }}>
+            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
               {report.totals.consumptionKwh.toLocaleString('id-ID')}{' '}
-              <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
+              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
             </div>
-            <div className="mt-2.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              Konsumsi total periode terpilih
+            <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+              Periode terpilih
             </div>
           </div>
 
-          <div className="scada-panel p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
                 Beban Puncak
               </span>
               <div
-                className="h-9 w-9 rounded-xl flex items-center justify-center"
+                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
                 style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}
               >
-                <TrendingUp className="h-4 w-4" />
+                <TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-3 text-2xl font-bold font-data" style={{ color: 'var(--text-primary)' }}>
+            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
               {Math.max(report.totals.maxPeakLoadW, intraday?.peakLoadW ?? 0).toLocaleString('id-ID')}{' '}
-              <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>W</span>
+              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>W</span>
             </div>
-            <div className="mt-2.5 text-[11px] font-data" style={{ color: 'var(--text-muted)' }}>
-              Intraday {intradayDate}: {intraday?.peakLoadW ?? 0} W
+            <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] font-data truncate" style={{ color: 'var(--text-muted)' }}>
+              Intraday: {intraday?.peakLoadW ?? 0} W
             </div>
           </div>
 
-          <div className="scada-panel p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
                 Siklus Baterai
               </span>
               <div
-                className="h-9 w-9 rounded-xl flex items-center justify-center"
+                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
                 style={{ backgroundColor: 'var(--c-secondary-bg)', color: 'var(--c-secondary)' }}
               >
-                <Battery className="h-4 w-4" />
+                <Battery className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-3 text-2xl font-bold font-data" style={{ color: 'var(--text-primary)' }}>
+            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
               {report.totals.chargeKwh.toLocaleString('id-ID')}{' '}
-              <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
+              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
             </div>
-            <div className="mt-2.5 text-[11px] font-data" style={{ color: 'var(--text-muted)' }}>
+            <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] font-data truncate" style={{ color: 'var(--text-muted)' }}>
               Discharge: {report.totals.dischargeKwh.toLocaleString('id-ID')} kWh
             </div>
           </div>
