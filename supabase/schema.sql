@@ -50,3 +50,6 @@ alter table public.plts_users enable row level security;
 alter table public.plts_tickets enable row level security;
 alter table public.plts_contacts enable row level security;
 alter table public.plts_audit_logs enable row level security;
+
+grant usage on schema public to service_role;
+grant all privileges on table public.plts_users, public.plts_tickets, public.plts_contacts, public.plts_audit_logs to service_role;
