@@ -33,6 +33,7 @@ import type {
   OverviewResponse,
 } from '../types';
 import { CustomSelect } from './CustomSelect';
+import { AirportDxfViewer } from './AirportDxfViewer';
 import {
   GRID_CATEGORY_OPTIONS,
   GRID_ICON_MAP,
@@ -112,6 +113,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   const [creating, setCreating] = useState(false);
   const [nodePickerOpen, setNodePickerOpen] = useState(false);
   const [activeLayers, setActiveLayers] = useState<string[]>([]);
+  const [dxfMode, setDxfMode] = useState(true);
 
   const toggleLayer = (layerId: string) => {
     setActiveLayers((prev) =>
@@ -838,6 +840,8 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     warningText,
   } = currentMap.data;
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const isDxfMap = currentMap.id === 'airport-cable-agl';
+  const showDxfCanvas = isDxfMap && dxfMode && !editMode;
   const isLayerActive = (layerId?: string) =>
     activeLayers.length === 0 || !layerId || activeLayers.includes(layerId);
 
@@ -1211,70 +1215,111 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
             </div>
 
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))))}
-                className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-secondary)',
-                }}
-                aria-label="Perkecil"
-              >
-                <ZoomOut className="h-3.5 w-3.5" />
-              </button>
-              <span
-                className="text-[11px] font-data font-semibold w-11 text-center"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                {Math.round(zoom * 100)}%
-              </span>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
-                className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-secondary)',
-                }}
-                aria-label="Perbesar"
-              >
-                <ZoomIn className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={fitCanvasToContainer}
-                className="px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ui-hover-surface inline-flex items-center gap-1"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-secondary)',
-                }}
-                title="Sesuaikan lebar layar"
-                aria-label="Fit canvas"
-              >
-                <Maximize2 className="h-3 w-3" />
-                Fit
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoom(1)}
-                className="px-2 py-1 rounded-lg border text-[11px] font-data font-semibold cursor-pointer ui-hover-surface"
-                style={{
-                  backgroundColor: zoom === 1 ? 'var(--c-primary-bg)' : 'var(--bg-surface)',
-                  borderColor: zoom === 1 ? 'var(--c-primary)' : 'var(--border-hairline)',
-                  color: zoom === 1 ? 'var(--c-primary)' : 'var(--text-secondary)',
-                }}
-                title="Tampilkan ukuran asli 100% (geser untuk pan)"
-              >
-                100%
-              </button>
+              {isDxfMap && !editMode && (
+                <div
+                  className="inline-flex rounded-lg border p-0.5 mr-1"
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setDxfMode(true)}
+                    className="px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: dxfMode ? 'var(--c-primary)' : 'transparent',
+                      color: dxfMode ? '#ffffff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    DXF 1:1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDxfMode(false)}
+                    className="px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: !dxfMode ? 'var(--c-primary)' : 'transparent',
+                      color: !dxfMode ? '#ffffff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    Skematik
+                  </button>
+                </div>
+              )}
+
+              {!showDxfCanvas && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))))}
+                    className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    aria-label="Perkecil"
+                  >
+                    <ZoomOut className="h-3.5 w-3.5" />
+                  </button>
+                  <span
+                    className="text-[11px] font-data font-semibold w-11 text-center"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
+                    className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    aria-label="Perbesar"
+                  >
+                    <ZoomIn className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={fitCanvasToContainer}
+                    className="px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ui-hover-surface inline-flex items-center gap-1"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    title="Sesuaikan lebar layar"
+                    aria-label="Fit canvas"
+                  >
+                    <Maximize2 className="h-3 w-3" />
+                    Fit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoom(1)}
+                    className="px-2 py-1 rounded-lg border text-[11px] font-data font-semibold cursor-pointer ui-hover-surface"
+                    style={{
+                      backgroundColor: zoom === 1 ? 'var(--c-primary-bg)' : 'var(--bg-surface)',
+                      borderColor: zoom === 1 ? 'var(--c-primary)' : 'var(--border-hairline)',
+                      color: zoom === 1 ? 'var(--c-primary)' : 'var(--text-secondary)',
+                    }}
+                    title="Tampilkan ukuran asli 100% (geser untuk pan)"
+                  >
+                    100%
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
-          {/* Optional Layer Filter Strip (e.g., 6 DXF Cable Layers for Airport Site Map) */}
+          {showDxfCanvas ? (
+            <AirportDxfViewer overview={overview} liveOverlay={liveOverlay} />
+          ) : (
+            <>
+              {/* Optional Layer Filter Strip (e.g., 6 DXF Cable Layers for Airport Site Map) */}
           {layers && layers.length > 0 && (
             <div
               className="px-4 py-2.5 border-b flex flex-wrap items-center gap-1.5"
@@ -2111,6 +2156,8 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                 )}
               </div>
             </div>
+          )}
+            </>
           )}
         </div>
 
