@@ -233,7 +233,18 @@ export interface ApiStatusResponse {
 
 export type GridTone = 'blue' | 'emerald' | 'amber' | 'red' | 'purple' | 'slate';
 export type GridAnchor = 'top' | 'right' | 'bottom' | 'left';
-export type GridNodeKind = 'device' | 'switch' | 'inverter' | 'breaker' | 'loads';
+export type GridNodeKind =
+  | 'device'
+  | 'switch'
+  | 'inverter'
+  | 'breaker'
+  | 'loads'
+  | 'solar'
+  | 'wind'
+  | 'battery'
+  | 'genset'
+  | 'grid'
+  | 'sensor';
 export type GridNodeIcon =
   | 'zap'
   | 'gauge'
@@ -246,7 +257,14 @@ export type GridNodeIcon =
   | 'sun'
   | 'battery'
   | 'plug'
-  | 'activity';
+  | 'activity'
+  | 'wind'
+  | 'fan'
+  | 'radio'
+  | 'thermometer'
+  | 'waves'
+  | 'sliders'
+  | 'box';
 
 export interface GridZone {
   id: string;
@@ -282,7 +300,7 @@ export interface GridNode {
   specs?: string[];
   switchPositions?: GridSwitchPosition[];
   loadItems?: string[];
-  telemetryBind?: 'inverter' | 'grid' | 'genset' | 'load' | 'none';
+  telemetryBind?: 'inverter' | 'grid' | 'genset' | 'load' | 'pv' | 'battery' | 'none';
 }
 
 export interface GridEdge {

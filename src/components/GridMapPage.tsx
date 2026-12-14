@@ -39,6 +39,7 @@ import {
   GRID_ICON_OPTIONS,
   GRID_TONE_OPTIONS,
   GRID_TONE_STYLES,
+  NODE_KIND_PRESETS,
   buildBlankTemplate,
   buildEdgePathPoints,
   buildSolarDcTemplate,
@@ -70,16 +71,17 @@ const ANCHOR_OPTIONS: Array<{ value: GridAnchor; label: string }> = [
   { value: 'left', label: 'Kiri (Left)' },
 ];
 
-const KIND_OPTIONS: Array<{ value: GridNodeKind; label: string }> = [
-  { value: 'device', label: 'Perangkat / Panel' },
-  { value: 'switch', label: 'Switch / COS (Multi-Posisi)' },
-  { value: 'inverter', label: 'Inverter / Core Hybrid' },
-  { value: 'breaker', label: 'Breaker / MCCB Proteksi' },
-  { value: 'loads', label: 'Daftar Beban (Load Group)' },
-];
+const KIND_OPTIONS: Array<{ value: GridNodeKind; label: string }> = (
+  Object.keys(NODE_KIND_PRESETS) as GridNodeKind[]
+).map((key) => ({
+  value: key,
+  label: NODE_KIND_PRESETS[key].label,
+}));
 
 const TELEMETRY_BIND_OPTIONS = [
   { value: 'none', label: 'Tidak terhubung' },
+  { value: 'pv', label: 'Panel Surya / PV (W & kWh)' },
+  { value: 'battery', label: 'Baterai / BMS (SOC, V, °C)' },
   { value: 'inverter', label: 'Inverter (PV, Load, SOC)' },
   { value: 'grid', label: 'PLN / Grid (W & Relay)' },
   { value: 'load', label: 'MDP / Load Total (W)' },
@@ -108,6 +110,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
   const [newCategory, setNewCategory] = useState('Electrical');
   const [newTemplate, setNewTemplate] = useState<'duplicate' | 'solar_dc' | 'blank'>('duplicate');
   const [creating, setCreating] = useState(false);
+  const [nodePickerOpen, setNodePickerOpen] = useState(false);
 
   // Unified dragging state for Edit Mode (node, zone, edge waypoint, edge label)
   const dragRef = useRef<
@@ -675,27 +678,34 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     setSelected({ type: 'zone', id });
   };
 
-  const addNode = () => {
+  const addNode = (kind: GridNodeKind = 'device') => {
     if (!editMode || !draft) return;
+    const preset = NODE_KIND_PRESETS[kind];
     const id = `node-${Date.now()}`;
     const num = String(draft.data.nodes.length + 1);
     const node: GridNode = {
       id,
-      badge: num,
-      title: 'PERANGKAT BARU',
-      subtitle: 'Keterangan singkat',
-      kind: 'device',
-      icon: 'zap',
-      tone: 'blue',
-      x: 120,
-      y: 120,
-      width: 190,
-      height: 108,
-      statusLabel: 'Active',
-      telemetryBind: 'none',
+      badge: kind === 'breaker' || kind === 'loads' ? undefined : num,
+      title: preset.title,
+      subtitle: preset.subtitle,
+      kind,
+      icon: preset.icon,
+      tone: preset.tone,
+      x: 100 + ((draft.data.nodes.length * 24) % 240),
+      y: 100 + ((draft.data.nodes.length * 20) % 160),
+      width: preset.width,
+      height: preset.height,
+      statusLabel: preset.statusLabel,
+      specs: preset.specs ? [...preset.specs] : undefined,
+      switchPositions: preset.switchPositions
+        ? preset.switchPositions.map((p) => ({ ...p }))
+        : undefined,
+      loadItems: preset.loadItems ? [...preset.loadItems] : undefined,
+      telemetryBind: preset.telemetryBind ?? 'none',
     };
     updateDraftPayload((p) => ({ ...p, nodes: [...p.nodes, node] }));
     setSelected({ type: 'node', id });
+    setNodePickerOpen(false);
   };
 
   const addEdge = () => {
@@ -727,6 +737,29 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       return null;
     }
     const { summary, system } = overview;
+    if (node.telemetryBind === 'pv') {
+      return (
+        <div
+          className="mt-1.5 pt-1.5 border-t flex items-center justify-between gap-1.5 text-[10px] font-data"
+          style={{ borderColor: 'var(--border-hairline)', color: 'var(--c-warning-text)' }}
+        >
+          <span>PV: {summary.generationPowerW} W</span>
+          <span>{summary.dailyProductionKwh.toFixed(1)} kWh/hari</span>
+        </div>
+      );
+    }
+    if (node.telemetryBind === 'battery') {
+      return (
+        <div
+          className="mt-1.5 pt-1.5 border-t flex items-center justify-between gap-1.5 text-[10px] font-data"
+          style={{ borderColor: 'var(--border-hairline)', color: 'var(--c-success)' }}
+        >
+          <span>SOC {summary.batterySoc}%</span>
+          <span>{overview.battery.voltageV.toFixed(1)}V</span>
+          <span>{overview.battery.temperatureC.toFixed(0)}°C</span>
+        </div>
+      );
+    }
     if (node.telemetryBind === 'inverter') {
       return (
         <div
@@ -1014,18 +1047,58 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
               >
                 <Layers className="h-3.5 w-3.5" />+ Zona
               </button>
-              <button
-                type="button"
-                onClick={addNode}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ui-hover-surface"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <Box className="h-3.5 w-3.5" />+ Node
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNodePickerOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ui-hover-surface"
+                  style={{
+                    backgroundColor: nodePickerOpen ? 'var(--c-primary-bg)' : 'var(--bg-surface)',
+                    borderColor: nodePickerOpen ? 'var(--c-primary)' : 'var(--border-hairline)',
+                    color: nodePickerOpen ? 'var(--c-primary)' : 'var(--text-primary)',
+                  }}
+                >
+                  <Box className="h-3.5 w-3.5" />+ Node
+                </button>
+                {nodePickerOpen && (
+                  <div
+                    className="absolute right-0 mt-1.5 w-64 rounded-2xl border p-2 shadow-xl z-40 grid grid-cols-1 gap-1 fade-enter"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                  >
+                    <div
+                      className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      Pilih Tipe Node
+                    </div>
+                    {(Object.keys(NODE_KIND_PRESETS) as GridNodeKind[]).map((kindKey) => {
+                      const preset = NODE_KIND_PRESETS[kindKey];
+                      const PresetIcon = GRID_ICON_MAP[preset.icon] ?? GRID_ICON_MAP.zap;
+                      const presetTone = GRID_TONE_STYLES[preset.tone];
+                      return (
+                        <button
+                          key={kindKey}
+                          type="button"
+                          onClick={() => addNode(kindKey)}
+                          className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl text-left text-xs font-medium cursor-pointer ui-hover-option"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          <span
+                            className="h-6 w-6 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: presetTone.bg, color: presetTone.text }}
+                          >
+                            <PresetIcon className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="truncate">{preset.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={addEdge}
@@ -1470,6 +1543,12 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                     inverter: { w: 222, h: 142 },
                     loads: { w: 296, h: 142 },
                     breaker: { w: 68, h: 82 },
+                    solar: { w: 204, h: 124 },
+                    wind: { w: 204, h: 124 },
+                    battery: { w: 204, h: 124 },
+                    genset: { w: 204, h: 114 },
+                    grid: { w: 190, h: 114 },
+                    sensor: { w: 190, h: 110 },
                   };
                   const refDim = baseDim[node.kind] ?? { w: 180, h: 100 };
                   const contentScale = Math.max(
@@ -1684,8 +1763,11 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                             </div>
                           )}
 
-                          {/* Inverter Specs */}
-                          {node.kind === 'inverter' && node.specs && node.specs.length > 0 && (
+                          {/* Specs list (Inverter, Solar, Wind, Battery, Genset, Grid, Sensor, Device) */}
+                          {node.kind !== 'switch' &&
+                            node.kind !== 'loads' &&
+                            node.specs &&
+                            node.specs.length > 0 && (
                             <div className="mt-1.5 space-y-0.5">
                               {node.specs.map((spec, idx) => (
                                 <div
@@ -2257,8 +2339,10 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   </div>
                 )}
 
-                {/* Inverter specs editor */}
-                {selectedNode.kind === 'inverter' && (
+                {/* Specs editor for Inverter / Solar / Wind / Battery / Genset / Grid / Sensor / Device */}
+                {selectedNode.kind !== 'switch' &&
+                  selectedNode.kind !== 'loads' &&
+                  selectedNode.kind !== 'breaker' && (
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>
                       Baris Spesifikasi (1 baris = 1 poin)

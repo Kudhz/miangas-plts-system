@@ -12,8 +12,15 @@ import {
   BatteryCharging,
   Plug,
   Activity,
+  Wind,
+  Fan,
+  Radio,
+  Thermometer,
+  Waves,
+  SlidersHorizontal,
+  Box,
 } from 'lucide-react';
-import type { GridAnchor, GridMapPayload, GridNode, GridNodeIcon, GridTone } from '../types';
+import type { GridAnchor, GridMapPayload, GridNode, GridNodeIcon, GridNodeKind, GridTone } from '../types';
 
 export const GRID_TONE_STYLES: Record<
   GridTone,
@@ -89,22 +96,183 @@ export const GRID_ICON_MAP: Record<GridNodeIcon, React.ComponentType<{ className
   battery: BatteryCharging,
   plug: Plug,
   activity: Activity,
+  wind: Wind,
+  fan: Fan,
+  radio: Radio,
+  thermometer: Thermometer,
+  waves: Waves,
+  sliders: SlidersHorizontal,
+  box: Box,
 };
 
 export const GRID_ICON_OPTIONS: Array<{ value: GridNodeIcon; label: string }> = [
-  { value: 'gauge', label: 'Meteran (Gauge)' },
-  { value: 'git-branch', label: 'Switch / COS (Branch)' },
-  { value: 'server', label: 'Panel / MDP (Server)' },
+  { value: 'sun', label: 'Panel Surya (Sun)' },
+  { value: 'wind', label: 'Turbin Angin (Wind)' },
+  { value: 'fan', label: 'Rotor / Turbin (Fan)' },
+  { value: 'battery', label: 'Baterai / ESS (Battery)' },
   { value: 'cpu', label: 'Inverter (CPU)' },
   { value: 'fuel', label: 'Genset (Fuel)' },
+  { value: 'gauge', label: 'Meteran / kWh (Gauge)' },
+  { value: 'radio', label: 'Grid PLN / Tower (Radio)' },
+  { value: 'git-branch', label: 'Switch / COS (Branch)' },
+  { value: 'server', label: 'Panel / MDP (Server)' },
   { value: 'shield', label: 'Breaker / MCCB (Shield)' },
   { value: 'building', label: 'Gedung / Beban (Building)' },
-  { value: 'sun', label: 'Panel Surya (Sun)' },
-  { value: 'battery', label: 'Baterai (Battery)' },
-  { value: 'zap', label: 'Listrik (Zap)' },
-  { value: 'plug', label: 'Koneksi / Grid (Plug)' },
+  { value: 'zap', label: 'Listrik / Trafo (Zap)' },
+  { value: 'plug', label: 'Koneksi / Outlet (Plug)' },
   { value: 'activity', label: 'Sensor / Monitor (Activity)' },
+  { value: 'thermometer', label: 'Sensor Suhu (Thermometer)' },
+  { value: 'waves', label: 'Hidro / AC Bus (Waves)' },
+  { value: 'sliders', label: 'Controller / ATS (Sliders)' },
+  { value: 'box', label: 'Combiner / Junction (Box)' },
 ];
+
+export const NODE_KIND_PRESETS: Record<
+  GridNodeKind,
+  {
+    label: string;
+    title: string;
+    subtitle: string;
+    icon: GridNodeIcon;
+    tone: GridTone;
+    width: number;
+    height: number;
+    statusLabel?: string;
+    specs?: string[];
+    switchPositions?: Array<{ key: string; label: string; active?: boolean; badge?: string }>;
+    loadItems?: string[];
+    telemetryBind?: GridNode['telemetryBind'];
+  }
+> = {
+  solar: {
+    label: 'Panel Surya (Solar PV)',
+    title: 'PANEL SURYA PV',
+    subtitle: 'Array 20 kWp · Dual MPPT',
+    icon: 'sun',
+    tone: 'amber',
+    width: 204,
+    height: 124,
+    statusLabel: 'Solar Array',
+    specs: ['String PV1 & PV2 DC', 'DC Isolator + SPD'],
+    telemetryBind: 'pv',
+  },
+  wind: {
+    label: 'Turbin Angin (Wind)',
+    title: 'TURBIN ANGIN',
+    subtitle: 'Wind Generator · 3-Phase',
+    icon: 'wind',
+    tone: 'blue',
+    width: 204,
+    height: 124,
+    statusLabel: 'Wind Hybrid',
+    specs: ['Cut-in 3 m/s · Rectifier', 'Dump Load Controller'],
+    telemetryBind: 'none',
+  },
+  battery: {
+    label: 'Bank Baterai / ESS',
+    title: 'BATTERY BANK',
+    subtitle: 'Lithium LiFePO4 · 200Ah',
+    icon: 'battery',
+    tone: 'emerald',
+    width: 204,
+    height: 124,
+    statusLabel: 'BMS Online',
+    specs: ['51.2V Nominal · CAN BMS', 'Proteksi DC Breaker'],
+    telemetryBind: 'battery',
+  },
+  inverter: {
+    label: 'Inverter / Core Hybrid',
+    title: 'INVERTER HYBRID',
+    subtitle: 'DEYE SUN-20K · 3-PHASE',
+    icon: 'cpu',
+    tone: 'blue',
+    width: 222,
+    height: 142,
+    specs: ['PV + Baterai + Grid', 'UPS Output · CT Internal'],
+    telemetryBind: 'inverter',
+  },
+  grid: {
+    label: 'PLN / Utility Grid / Trafo',
+    title: 'METERAN PLN',
+    subtitle: '3 Fasa · Utility Grid',
+    icon: 'radio',
+    tone: 'red',
+    width: 190,
+    height: 114,
+    statusLabel: 'Utility Grid',
+    telemetryBind: 'grid',
+  },
+  genset: {
+    label: 'Genset / Generator',
+    title: 'GENSET CADANGAN',
+    subtitle: 'Diesel 3-Fasa · Standby',
+    icon: 'fuel',
+    tone: 'amber',
+    width: 204,
+    height: 114,
+    statusLabel: 'STANDBY',
+    telemetryBind: 'genset',
+  },
+  switch: {
+    label: 'Switch / COS / ATS',
+    title: 'COS / ATS',
+    subtitle: '3-WAY · 300A',
+    icon: 'git-branch',
+    tone: 'purple',
+    width: 164,
+    height: 166,
+    switchPositions: [
+      { key: 'I', label: 'SUMBER 1' },
+      { key: '0', label: 'OFF' },
+      { key: 'II', label: 'SUMBER 2', active: true, badge: 'NORM' },
+    ],
+    telemetryBind: 'none',
+  },
+  breaker: {
+    label: 'Breaker / MCCB / SPD',
+    title: 'BREAKER',
+    subtitle: '100A · proteksi',
+    icon: 'shield',
+    tone: 'blue',
+    width: 78,
+    height: 86,
+    telemetryBind: 'none',
+  },
+  loads: {
+    label: 'Daftar Beban (Load Group)',
+    title: 'PANEL BEBAN',
+    subtitle: 'Distribusi Zona Beban',
+    icon: 'building',
+    tone: 'emerald',
+    width: 280,
+    height: 136,
+    loadItems: ['Gedung Utama', 'Penerangan', 'Pompa Air', 'Ruang Kontrol'],
+    telemetryBind: 'load',
+  },
+  sensor: {
+    label: 'Sensor / Meter / IoT',
+    title: 'SMART METER / CT',
+    subtitle: 'Modbus RS485 · Logger',
+    icon: 'activity',
+    tone: 'purple',
+    width: 190,
+    height: 110,
+    statusLabel: 'Monitoring',
+    specs: ['Pembacaan 3-Fasa Real-Time'],
+    telemetryBind: 'none',
+  },
+  device: {
+    label: 'Perangkat / Panel Umum',
+    title: 'PANEL DISTRIBUSI',
+    subtitle: 'Sub-panel / Combiner',
+    icon: 'server',
+    tone: 'emerald',
+    width: 190,
+    height: 108,
+    statusLabel: 'Active',
+    telemetryBind: 'none',
+  },
+};
 
 export const GRID_TONE_OPTIONS: Array<{ value: GridTone; label: string }> = (
   Object.keys(GRID_TONE_STYLES) as GridTone[]
