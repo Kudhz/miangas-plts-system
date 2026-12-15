@@ -165,7 +165,7 @@ export function App() {
   return (
     <div
       className="min-h-screen flex transition-colors"
-      style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
+      style={{ backgroundColor: 'transparent', color: 'var(--text-primary)' }}
     >
       <Sidebar
         active={page}
@@ -181,10 +181,10 @@ export function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <header
-          className="sticky top-0 z-30 h-[72px] px-4 lg:px-8 flex items-center justify-between gap-4 border-b"
+          className="glass-chrome sticky top-0 z-30 h-[72px] px-4 lg:px-8 flex items-center justify-between gap-4 border-b"
           style={{
-            backgroundColor: 'var(--bg-canvas)',
-            borderColor: 'var(--border-hairline)',
+            backgroundColor: 'var(--bg-chrome)',
+            borderColor: 'var(--glass-border)',
           }}
         >
           <div className="flex items-center gap-3 flex-1 max-w-md">

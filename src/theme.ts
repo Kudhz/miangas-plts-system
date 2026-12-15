@@ -196,6 +196,15 @@ export const applyThemeAndPalette = (theme: ThemeMode, palettes: ThemePalettes) 
   const borderHex = hslToHex(secHsl.h, clamp(secHsl.s, 5, 22), secLight ? clamp(secHsl.l - 12, 10, 92) : clamp(secHsl.l + 10, 12, 88));
   const borderStrongHex = hslToHex(secHsl.h, clamp(secHsl.s, 5, 24), secLight ? clamp(secHsl.l - 20, 10, 86) : clamp(secHsl.l + 17, 15, 84));
 
+  // Glassmorphism: surfaces become translucent, so the fixed page gradient
+  // shows through. Solid tokens stay available for menus, selects and tooltips.
+  const secRgb = hexToRgb(active.secondary);
+  const canvasRgb = hexToRgb(active.base);
+  const subtleRgb = hexToRgb(subtleHex);
+  const surfaceAlpha = isDark ? 0.62 : 0.72;
+  const glow2Rgb = hexToRgb(hslToHex(accHsl.h + 42, clamp(accHsl.s, 40, 80), isDark ? 55 : 60));
+  const glow3Rgb = hexToRgb(hslToHex(accHsl.h - 48, clamp(accHsl.s, 35, 75), isDark ? 50 : 62));
+
   // Adaptive Hero Banner & Inverter Core Node (Light = soft accent-tinted surface, Dark = deep accent-tinted surface)
   const heroBgHex = isDark
     ? hslToHex(accHsl.h, clamp(accHsl.s, 28, 52), 12)
@@ -211,8 +220,19 @@ export const applyThemeAndPalette = (theme: ThemeMode, palettes: ThemePalettes) 
 
   const vars: Record<string, string> = {
     '--bg-canvas': active.base,
-    '--bg-surface': active.secondary,
+    '--bg-surface': `rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, ${surfaceAlpha})`,
+    '--bg-surface-solid': active.secondary,
+    '--bg-chrome': `rgba(${canvasRgb.r}, ${canvasRgb.g}, ${canvasRgb.b}, ${isDark ? 0.70 : 0.72})`,
     '--bg-subtle': subtleHex,
+    '--bg-subtle-glass': `rgba(${subtleRgb.r}, ${subtleRgb.g}, ${subtleRgb.b}, ${isDark ? 0.58 : 0.62})`,
+    '--glass-border': isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.70)',
+    '--glass-highlight': isDark ? 'inset 0 1px 0 rgba(255, 255, 255, 0.08)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.85)',
+    '--glass-shadow': isDark
+      ? '0 8px 32px -8px rgba(0, 0, 0, 0.60), 0 0 1px 0 rgba(255, 255, 255, 0.06)'
+      : '0 8px 32px -8px rgba(15, 23, 42, 0.18), 0 0 1px 0 rgba(15, 23, 42, 0.10)',
+    '--glow-1': `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${isDark ? 0.28 : 0.20})`,
+    '--glow-2': `rgba(${glow2Rgb.r}, ${glow2Rgb.g}, ${glow2Rgb.b}, ${isDark ? 0.20 : 0.16})`,
+    '--glow-3': `rgba(${glow3Rgb.r}, ${glow3Rgb.g}, ${glow3Rgb.b}, ${isDark ? 0.18 : 0.14})`,
     '--bg-elevated': elevatedHex,
     '--bg-topology': subtleHex,
     '--bg-dot': borderHex,

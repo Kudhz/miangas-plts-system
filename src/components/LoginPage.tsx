@@ -45,7 +45,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   return (
     <div
       className="min-h-screen flex flex-col justify-between p-4 sm:p-6 transition-colors"
-      style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
+      style={{ backgroundColor: 'transparent', color: 'var(--text-primary)' }}
     >
       {/* Top Bar */}
       <div className="max-w-5xl w-full mx-auto flex items-center justify-between">
