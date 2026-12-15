@@ -21,7 +21,17 @@
   --glass-border: rgba(255, 255, 255, 0.70);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --glass-blur: 18px;
-  --glass-shadow: 0 8px 32px -8px rgba(15, 23, 42, 0.18), 0 0 1px 0 rgba(15, 23, 42, 0.10);
+  --glass-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 6px 12px -4px rgba(15, 23, 42, 0.08),
+    0 18px 36px -12px rgba(15, 23, 42, 0.14);
+  --glass-shadow-hover:
+    0 2px 4px rgba(15, 23, 42, 0.07),
+    0 10px 20px -6px rgba(15, 23, 42, 0.10),
+    0 28px 52px -16px rgba(15, 23, 42, 0.18);
+  --shadow-inset: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-control: 0 1px 2px rgba(15, 23, 42, 0.07), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
+  --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
   --glow-1: rgba(0, 122, 255, 0.20);
   --glow-2: rgba(99, 102, 241, 0.16);
   --glow-3: rgba(16, 185, 129, 0.14);
@@ -89,7 +99,17 @@ html.dark {
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --glass-blur: 18px;
-  --glass-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.60), 0 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 8px 16px -6px rgba(0, 0, 0, 0.42),
+    0 24px 48px -16px rgba(0, 0, 0, 0.55);
+  --glass-shadow-hover:
+    0 2px 4px rgba(0, 0, 0, 0.50),
+    0 12px 24px -8px rgba(0, 0, 0, 0.48),
+    0 34px 64px -20px rgba(0, 0, 0, 0.62);
+  --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.40), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
+  --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E");
   --glow-1: rgba(43, 138, 255, 0.26);
   --glow-2: rgba(129, 140, 248, 0.18);
   --glow-3: rgba(34, 197, 94, 0.12);
@@ -124,11 +144,13 @@ html, body {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   background-image:
+    var(--texture-noise),
     radial-gradient(ellipse 75% 55% at 8% -8%, var(--glow-1), transparent 62%),
     radial-gradient(ellipse 65% 50% at 96% 4%, var(--glow-2), transparent 64%),
     radial-gradient(ellipse 60% 48% at 62% 104%, var(--glow-3), transparent 66%);
+  background-size: 160px 160px, auto, auto, auto;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
   background-attachment: fixed;
-  background-repeat: no-repeat;
   color: var(--text-primary);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -162,6 +184,7 @@ html, body {
   background-color: var(--bg-subtle-glass);
   border: 1px solid var(--glass-border);
   border-radius: 12px;
+  box-shadow: var(--shadow-inset);
   backdrop-filter: blur(10px) saturate(130%);
 }
 
@@ -176,6 +199,7 @@ html, body {
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
   border-radius: 10px;
+  box-shadow: var(--shadow-control);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   backdrop-filter: blur(10px);
 }
@@ -188,6 +212,7 @@ html, body {
 
 .glass-chrome {
   background-color: var(--bg-chrome);
+  box-shadow: 0 1px 0 var(--glass-border), 0 14px 28px -22px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(20px) saturate(160%);
 }
 
@@ -295,10 +320,12 @@ select optgroup {
 }
 
 .ui-hover-card {
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 .ui-hover-card:hover {
   border-color: var(--border-strong);
+  box-shadow: var(--glass-shadow-hover);
+  transform: translateY(-1px);
 }
 
 .ui-hover-option {
