@@ -1,8 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
   Plane,
   Building2,
   Layers,
@@ -130,13 +127,6 @@ const LANDSIDE_CALLOUT_INFO: Record<string, { name: string; dim: string; note: s
   '14 (MH-2)': { name: 'Manhole / JB AGL 2 (Timur)', dim: 'Junction Box AGL', note: 'Titik percabangan jalur FL2XCY Circuit 2, Floodlight & Apron Timur' },
 };
 
-interface ViewBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 function ptsToPath(pts: [number, number][], closed: boolean): string {
   if (pts.length === 0) return '';
   let d = `M ${pts[0][0]} ${pts[0][1]}`;
@@ -148,15 +138,13 @@ function ptsToPath(pts: [number, number][], closed: boolean): string {
 }
 
 export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, liveOverlay }) => {
-  // Default terbuka di Sisi Udara (Airside) pas di tengah tanpa scroll
+  // Default terbuka di Sisi Udara (Airside) pas di tengah — fixed tanpa pan/zoom
   const [sheetId, setSheetId] = useState<DxfSheetId>('airside');
-  const [vb, setVb] = useState<ViewBox>(AIRPORT_DXF_SHEETS.airside.defaultViewBox);
   const [activeLayers, setActiveLayers] = useState<string[]>([]);
   const [showAgl, setShowAgl] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [showPerimeter, setShowPerimeter] = useState(true);
   const [animateCables, setAnimateCables] = useState(true);
-  const [cursorMeters, setCursorMeters] = useState<{ x: number; y: number } | null>(null);
   const [selectedCableIdx, setSelectedCableIdx] = useState<number | null>(null);
   const [selectedInfo, setSelectedInfo] = useState<{
     title: string;
@@ -167,18 +155,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
   } | null>(null);
 
   const sheet = AIRPORT_DXF_SHEETS[sheetId];
-  const defaultVb = sheet.defaultViewBox;
-  const zoomPct = Math.round((defaultVb.w / vb.w) * 100);
+  const vb = sheet.defaultViewBox;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const svgRef = useRef<SVGSVGElement | null>(null);
   const [inView, setInView] = useState(true);
-  const panRef = useRef<{
-    startClientX: number;
-    startClientY: number;
-    origVb: ViewBox;
-  } | null>(null);
-  const [isPanning, setIsPanning] = useState(false);
 
   // Pause SVG cable animations whenever the map viewport scrolls off-screen
   useEffect(() => {
@@ -194,14 +174,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
   const switchSheet = (next: DxfSheetId) => {
     setSheetId(next);
-    setVb(AIRPORT_DXF_SHEETS[next].defaultViewBox);
     setSelectedInfo(null);
     setSelectedCableIdx(null);
-    setCursorMeters(null);
-  };
-
-  const resetView = () => {
-    setVb(defaultVb);
   };
 
   const toggleLayer = (layerId: string) => {
@@ -220,90 +194,6 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     const screenUnit = Math.max(vb.w / 1600, vb.h / 640);
     return sheetId === 'landside' ? screenUnit * 1.45 : screenUnit * 1.15;
   }, [vb.w, vb.h, sheetId]);
-
-  const zoomAt = (factor: number, cx?: number, cy?: number) => {
-    setVb((prev) => {
-      const minW = sheetId === 'landside' ? 35 : 90;
-      const maxW = defaultVb.w * 1.4;
-      const nextW = Math.max(minW, Math.min(maxW, prev.w * factor));
-      const nextH = (nextW / prev.w) * prev.h;
-      const focusX = cx ?? prev.x + prev.w / 2;
-      const focusY = cy ?? prev.y + prev.h / 2;
-      const ratioX = (focusX - prev.x) / prev.w;
-      const ratioY = (focusY - prev.y) / prev.h;
-      return {
-        x: focusX - ratioX * nextW,
-        y: focusY - ratioY * nextH,
-        w: nextW,
-        h: nextH,
-      };
-    });
-  };
-
-  const clientToSvg = (clientX: number, clientY: number) => {
-    const svg = svgRef.current;
-    if (!svg) return null;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    // Account for preserveAspectRatio="xMidYMid meet" letterboxing
-    const scale = Math.min(rect.width / vb.w, rect.height / vb.h);
-    const renderedW = vb.w * scale;
-    const renderedH = vb.h * scale;
-    const offsetX = (rect.width - renderedW) / 2;
-    const offsetY = (rect.height - renderedH) / 2;
-    const x = vb.x + (clientX - rect.left - offsetX) / scale;
-    const y = vb.y + (clientY - rect.top - offsetY) / scale;
-    return { x, y };
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    // On mobile touch at Fit zoom (<=100%), let vertical page scroll work naturally
-    if (e.pointerType === 'touch' && zoomPct <= 100) return;
-    (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
-    panRef.current = {
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      origVb: vb,
-    };
-    setIsPanning(true);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const svg = svgRef.current;
-    if (svg) {
-      const pt = clientToSvg(e.clientX, e.clientY);
-      if (pt) {
-        const realY = sheet.bounds.maxY - pt.y;
-        setCursorMeters({ x: pt.x, y: realY });
-      }
-    }
-
-    if (!panRef.current || !svg) return;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const scale = Math.min(rect.width / panRef.current.origVb.w, rect.height / panRef.current.origVb.h);
-    const dx = (e.clientX - panRef.current.startClientX) / scale;
-    const dy = (e.clientY - panRef.current.startClientY) / scale;
-    setVb({
-      ...panRef.current.origVb,
-      x: panRef.current.origVb.x - dx,
-      y: panRef.current.origVb.y - dy,
-    });
-  };
-
-  const handlePointerUp = () => {
-    panRef.current = null;
-    setIsPanning(false);
-  };
-
-  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
-    if (!e.ctrlKey && !e.metaKey) return;
-    e.preventDefault();
-    const pt = clientToSvg(e.clientX, e.clientY);
-    const factor = e.deltaY > 0 ? 1.18 : 0.85;
-    zoomAt(factor, pt?.x, pt?.y);
-  };
 
   // Group polylines into infrastructure, cables, AGL vector shapes, and callout leaders
   const { infraPolys, cablePolys, aglPolys, calloutPolys } = useMemo(() => {
@@ -501,61 +391,6 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
             style={{ backgroundColor: 'var(--border-hairline)' }}
           />
 
-          <button
-            type="button"
-            onClick={() => zoomAt(1.28)}
-            className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-secondary)',
-            }}
-            aria-label="Perkecil"
-            title="Perkecil"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </button>
-          <span
-            className="text-[11px] font-data font-semibold w-10 text-center"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            {zoomPct}%
-          </span>
-          <button
-            type="button"
-            onClick={() => zoomAt(0.76)}
-            className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-secondary)',
-            }}
-            aria-label="Perbesar"
-            title="Perbesar"
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={resetView}
-            className="px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ui-hover-surface inline-flex items-center gap-1"
-            style={{
-              backgroundColor: zoomPct === 100 ? 'var(--c-primary-bg)' : 'var(--bg-surface)',
-              borderColor: zoomPct === 100 ? 'var(--c-primary)' : 'var(--border-hairline)',
-              color: zoomPct === 100 ? 'var(--c-primary)' : 'var(--text-secondary)',
-            }}
-            aria-label="Fit canvas"
-            title="Pas di tengah layar"
-          >
-            <Maximize2 className="h-3 w-3" />
-            Fit
-          </button>
-
-          <div
-            className="h-4 w-px mx-0.5 hidden sm:block"
-            style={{ backgroundColor: 'var(--border-hairline)' }}
-          />
-
           <a
             href="/cad/miangas_panel_listrik_AFL.dxf"
             download="miangas_panel_listrik_AFL.dxf"
@@ -587,9 +422,9 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
         </div>
       </div>
 
-      {/* 6 DXF Cable Layer Filter Bar with Real Meter Lengths */}
+      {/* 6 DXF Cable Layer Filter Bar — hidden on mobile for clean compact view */}
       <div
-        className="px-4 py-2.5 border-b flex flex-wrap items-center gap-1.5"
+        className="hidden md:flex px-4 py-2.5 border-b flex-wrap items-center gap-1.5"
         style={{
           backgroundColor: 'var(--bg-subtle)',
           borderColor: 'var(--border-hairline)',
@@ -648,30 +483,22 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
         })}
       </div>
 
-      {/* Interactive 1:1 Vector DXF Viewport — Centered Fit Without Scrollbars */}
+      {/* Fixed 1:1 Vector DXF Viewport — Cropped to Exact Drawing Aspect Ratio on Mobile */}
       <div
         ref={viewportRef}
-        className={`scada-canvas relative w-full overflow-hidden overscroll-contain ${
+        className={`scada-canvas relative w-full overflow-hidden ${
           inView ? '' : 'flows-paused'
         }`}
         style={{
-          height: 'min(70vh, 640px)',
-          minHeight: '420px',
+          aspectRatio: `${vb.w} / ${vb.h}`,
+          maxHeight: 'min(70vh, 640px)',
           contain: 'layout paint',
         }}
       >
         <svg
-          ref={svgRef}
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
           preserveAspectRatio="xMidYMid meet"
-          className={`w-full h-full block select-none ${
-            zoomPct > 100 ? 'touch-none' : 'touch-pan-y'
-          } ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onWheel={handleWheel}
+          className="w-full h-full block select-none"
           onClick={() => {
             setSelectedInfo(null);
             setSelectedCableIdx(null);
@@ -1110,14 +937,14 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
         {/* Rotated Compass / Arah Mata Angin (Runway Lurus Horizontal, Utara Geser Sesuai Heading 030°/210°) */}
         {!selectedInfo && (
           <div
-            className="absolute top-3 right-3 rounded-xl border px-2.5 py-2 shadow-sm backdrop-blur-xs pointer-events-none flex flex-col items-center gap-0.5"
+            className="absolute top-2 right-2 sm:top-3 sm:right-3 rounded-xl border p-1.5 sm:px-2.5 sm:py-2 shadow-sm pointer-events-none flex flex-col items-center gap-0.5"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--bg-surface) 90%, transparent)',
               borderColor: 'var(--border-hairline)',
             }}
             title={`Arah Utara (geser ${sheet.northAngleDeg}° terhadap RWY 03/21 horizontal)`}
           >
-            <svg width="52" height="52" viewBox="0 0 56 56" className="block">
+            <svg viewBox="0 0 56 56" className="block w-8 h-8 sm:w-[52px] sm:h-[52px]">
               {/* Outer compass ring */}
               <circle
                 cx="28"
@@ -1205,9 +1032,9 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           </div>
         )}
 
-        {/* Bottom Scale Bar, Cursor Coordinates (Meters) & Interaction Hint */}
+        {/* Bottom Scale Bar & Interaction Hint (desktop/tablet only so mobile stays tightly cropped) */}
         <div
-          className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
+          className="hidden sm:flex absolute bottom-3 left-3 right-3 flex-wrap items-center justify-between gap-2 pointer-events-none"
         >
           <div
             className="px-2.5 py-1.5 rounded-lg border text-[10.5px] font-data flex items-center gap-2.5"
@@ -1227,11 +1054,6 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
               />
               <strong style={{ color: 'var(--text-primary)' }}>{scaleBarMeters} m</strong>
             </span>
-            {cursorMeters && (
-              <span className="hidden sm:inline opacity-80">
-                X: {cursorMeters.x.toFixed(1)}m · Y: {cursorMeters.y.toFixed(1)}m
-              </span>
-            )}
           </div>
 
           <div
@@ -1243,7 +1065,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
             }}
           >
             <Info className="h-3 w-3 shrink-0" />
-            <span>Geser untuk pan • Ctrl+Scroll / +/- untuk zoom • Klik kabel atau nomor fasilitas</span>
+            <span>Klik kabel atau nomor fasilitas untuk detail</span>
           </div>
         </div>
       </div>
