@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ZoomIn,
   ZoomOut,
@@ -170,13 +170,27 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
   const defaultVb = sheet.defaultViewBox;
   const zoomPct = Math.round((defaultVb.w / vb.w) * 100);
 
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [inView, setInView] = useState(true);
   const panRef = useRef<{
     startClientX: number;
     startClientY: number;
     origVb: ViewBox;
   } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
+
+  // Pause SVG cable animations whenever the map viewport scrolls off-screen
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '80px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   const switchSheet = (next: DxfSheetId) => {
     setSheetId(next);
@@ -244,6 +258,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    // On mobile touch at Fit zoom (<=100%), let vertical page scroll work naturally
+    if (e.pointerType === 'touch' && zoomPct <= 100) return;
     (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
     panRef.current = {
       startClientX: e.clientX,
@@ -634,19 +650,23 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
       {/* Interactive 1:1 Vector DXF Viewport — Centered Fit Without Scrollbars */}
       <div
-        className="scada-canvas relative w-full overflow-hidden"
+        ref={viewportRef}
+        className={`scada-canvas relative w-full overflow-hidden overscroll-contain ${
+          inView ? '' : 'flows-paused'
+        }`}
         style={{
           height: 'min(70vh, 640px)',
           minHeight: '420px',
+          contain: 'layout paint',
         }}
       >
         <svg
           ref={svgRef}
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
           preserveAspectRatio="xMidYMid meet"
-          className={`w-full h-full block select-none touch-none ${
-            isPanning ? 'cursor-grabbing' : 'cursor-grab'
-          }`}
+          className={`w-full h-full block select-none ${
+            zoomPct > 100 ? 'touch-none' : 'touch-pan-y'
+          } ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}

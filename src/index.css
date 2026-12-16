@@ -152,13 +152,10 @@ html, body {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   background-image:
-    var(--texture-noise),
     radial-gradient(ellipse 75% 55% at 8% -8%, var(--glow-1), transparent 62%),
     radial-gradient(ellipse 65% 50% at 96% 4%, var(--glow-2), transparent 64%),
     radial-gradient(ellipse 60% 48% at 62% 104%, var(--glow-3), transparent 66%);
-  background-size: 160px 160px, auto, auto, auto;
-  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
-  background-attachment: fixed;
+  background-repeat: no-repeat;
   color: var(--text-primary);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -181,11 +178,6 @@ html, body {
   border-radius: 18px;
   box-shadow: var(--glass-shadow), var(--glass-highlight);
   backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-}
-
-/* Cards that set their surface inline still get the frosted backdrop */
-[style*="--bg-surface"] {
-  backdrop-filter: blur(14px) saturate(140%);
 }
 
 .scada-inset {
@@ -262,6 +254,25 @@ select optgroup {
   .glass-frosted,
   [style*="--bg-surface"] {
     background-color: var(--bg-surface-solid);
+  }
+}
+
+/* Mobile: weak GPUs recompute backdrop-filter blurs on every scroll frame,
+   so glass surfaces fall back to solid fills and SVG flow stops repainting. */
+@media (max-width: 767px) {
+  .glass-chrome,
+  .scada-panel,
+  .scada-inset,
+  .scada-input,
+  .glass-frosted {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: var(--bg-surface-solid) !important;
+  }
+
+  .flow-forward,
+  .flow-reverse {
+    animation: none !important;
   }
 }
 
@@ -372,6 +383,12 @@ table tbody tr:hover {
 .flow-reverse {
   stroke-dasharray: 6 6;
   animation: flowReverse 0.9s linear infinite;
+}
+
+/* Paused by IntersectionObserver whenever the map canvas is scrolled off-screen */
+.flows-paused .flow-forward,
+.flows-paused .flow-reverse {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
