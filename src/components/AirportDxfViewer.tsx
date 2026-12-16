@@ -50,7 +50,7 @@ const CABLE_LAYERS: CableLayerMeta[] = [
     code: '16_HOUSING_PJU',
     label: 'Perumahan & PJU',
     description: 'Kabel Distribusi Rumah Dinas (R1–R7), Pos Jaga (B8) & 4× PJU Sisi Darat',
-    stroke: '#10b981',
+    stroke: '#f97316',
     dashed: true,
   },
   {
@@ -58,7 +58,7 @@ const CABLE_LAYERS: CableLayerMeta[] = [
     code: '17_FLOODLIGHT',
     label: 'Floodlight Apron',
     description: 'Kabel 4× Floodlight Apron (@15 m, FL1–FL4)',
-    stroke: '#06b6d4',
+    stroke: '#0ea5e9',
     dashed: true,
   },
   {
@@ -66,7 +66,7 @@ const CABLE_LAYERS: CableLayerMeta[] = [
     code: '18_RUNWAY_C1',
     label: 'FL2XCY Circuit 1',
     description: 'Sirkuit 1 Runway Edge Lights (REL Ganjil, 26 unit) + Threshold/End',
-    stroke: '#f59e0b',
+    stroke: '#ef4444',
     dashed: false,
   },
   {
@@ -74,7 +74,7 @@ const CABLE_LAYERS: CableLayerMeta[] = [
     code: '19_RUNWAY_C2',
     label: 'FL2XCY Circuit 2',
     description: 'Sirkuit 2 Runway Edge Lights (REL Genap, 24 unit) + Threshold/End',
-    stroke: '#a855f7',
+    stroke: '#22c55e',
     dashed: false,
   },
   {
@@ -199,10 +199,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
   const isCableActive = (layerId: string) =>
     activeLayers.length === 0 || activeLayers.includes(layerId);
 
-  // Adaptive stroke & font scale based on current viewBox width (in meters)
-  const unitScale = useMemo(() => {
-    return Math.max(0.18, vb.w / 360);
-  }, [vb.w]);
+  // Proportional pixel unit matched 1:1 to Melonguane 1600px Grid Map canvas
+  const px = useMemo(() => vb.w / 1600, [vb.w]);
 
   const zoomAt = (factor: number, cx?: number, cy?: number) => {
     setVb((prev) => {
@@ -316,7 +314,28 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     return { aglCircles: agl, calloutCircles: callouts };
   }, [sheet]);
 
-  const aglTotalCount = aglCircles.length + aglPolys.length;
+  // Deduplicate PAPI boxes & Floodlight fixtures from 14_AGL_PAPI_FLOOD polylines into crisp Melonguane icons
+  const { papiPoints, floodlightPoints } = useMemo(() => {
+    const papis: { x: number; y: number }[] = [];
+    const floods: { x: number; y: number }[] = [];
+    for (const pl of aglPolys) {
+      if (pl.layer !== '14_AGL_PAPI_FLOOD' || pl.pts.length === 0) continue;
+      const cx = pl.pts.reduce((s, p) => s + p[0], 0) / pl.pts.length;
+      const cy = pl.pts.reduce((s, p) => s + p[1], 0) / pl.pts.length;
+      if (pl.color === '1') {
+        if (!papis.some((p) => Math.hypot(p.x - cx, p.y - cy) < 1.2)) {
+          papis.push({ x: cx, y: cy });
+        }
+      } else if (pl.closed) {
+        if (!floods.some((p) => Math.hypot(p.x - cx, p.y - cy) < 3)) {
+          floods.push({ x: cx, y: cy });
+        }
+      }
+    }
+    return { papiPoints: papis, floodlightPoints: floods };
+  }, [aglPolys]);
+
+  const aglTotalCount = aglCircles.length + papiPoints.length + floodlightPoints.length;
 
   // Dynamic scale bar length (meters)
   const scaleBarMeters = useMemo(() => {
@@ -648,11 +667,11 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill="none"
                   stroke="#06b6d4"
-                  strokeOpacity={0.5}
-                  strokeWidth={0.75 * unitScale}
+                  strokeOpacity={0.55}
+                  strokeWidth={1.25 * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeDasharray={`${4 * unitScale} ${3 * unitScale}`}
+                  strokeDasharray={`${8 * px} ${6 * px}`}
                 />
               );
             }
@@ -664,11 +683,11 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill="none"
                   stroke="var(--text-muted)"
-                  strokeOpacity={0.5}
-                  strokeWidth={0.7 * unitScale}
+                  strokeOpacity={0.55}
+                  strokeWidth={1.1 * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeDasharray={`${3.5 * unitScale} ${2.8 * unitScale}`}
+                  strokeDasharray={`${7 * px} ${5 * px}`}
                 />
               );
             }
@@ -679,10 +698,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill={isMainSurface ? 'color-mix(in srgb, var(--text-primary) 5%, transparent)' : 'none'}
+                  fill={isMainSurface ? 'color-mix(in srgb, var(--text-primary) 10%, var(--bg-surface))' : 'none'}
                   stroke={isMainSurface ? 'var(--text-primary)' : 'var(--text-muted)'}
-                  strokeOpacity={isMainSurface ? 0.8 : 0.45}
-                  strokeWidth={(isMainSurface ? 0.85 : 0.5) * unitScale}
+                  strokeOpacity={isMainSurface ? 0.85 : 0.55}
+                  strokeWidth={(isMainSurface ? 1.4 : 1.0) * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -695,10 +714,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill="none"
+                  fill={isMainPad ? 'color-mix(in srgb, var(--text-primary) 6%, transparent)' : 'none'}
                   stroke={isMainPad ? 'var(--text-primary)' : 'var(--text-muted)'}
-                  strokeOpacity={isMainPad ? 0.72 : 0.42}
-                  strokeWidth={(isMainPad ? 0.7 : 0.42) * unitScale}
+                  strokeOpacity={isMainPad ? 0.78 : 0.45}
+                  strokeWidth={(isMainPad ? 1.25 : 0.85) * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -712,8 +731,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill="none"
                   stroke="var(--text-muted)"
-                  strokeOpacity={0.5}
-                  strokeWidth={0.55 * unitScale}
+                  strokeOpacity={0.55}
+                  strokeWidth={1.0 * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -730,9 +749,9 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill={
                     isPvRow || isPvFrame
-                      ? 'color-mix(in srgb, var(--c-primary) 12%, transparent)'
+                      ? 'color-mix(in srgb, var(--c-primary) 14%, transparent)'
                       : isPowerhouse
-                        ? 'color-mix(in srgb, var(--c-success) 12%, transparent)'
+                        ? 'color-mix(in srgb, var(--c-success) 14%, transparent)'
                         : 'color-mix(in srgb, var(--text-primary) 4%, transparent)'
                   }
                   stroke={
@@ -742,8 +761,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                         ? 'var(--c-success)'
                         : 'var(--text-primary)'
                   }
-                  strokeOpacity={isPvRow || isPvFrame || isPowerhouse ? 0.85 : 0.72}
-                  strokeWidth={0.7 * unitScale}
+                  strokeOpacity={isPvRow || isPvFrame || isPowerhouse ? 0.88 : 0.78}
+                  strokeWidth={1.25 * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -756,23 +775,27 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 d={d}
                 fill="none"
                 stroke="var(--text-secondary)"
-                strokeOpacity={0.65}
-                strokeWidth={0.55 * unitScale}
+                strokeOpacity={0.7}
+                strokeWidth={1.1 * px}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             );
           })}
 
-          {/* Layer 2: 6 DXF Electrical Cable Layers (Melonguane-Style Thin Crisp Animated Flows) */}
+          {/* Layer 2: 6 DXF Electrical Cable Layers (Exact Melonguane Stroke & Flow Style: 2.6px base / 2.9px flow / 4.2px selected) */}
           {cablePolys.map((pl, idx) => {
             const meta = CABLE_META_MAP.get(pl.layer);
             if (!meta) return null;
             const d = ptsToPath(pl.pts, pl.closed);
             const on = isCableActive(pl.layer);
             const isSelected = selectedCableIdx === idx;
-            const baseSw = (isSelected ? 1.45 : on ? 0.85 : 0.55) * unitScale;
-            const flowSw = (isSelected ? 1.35 : 0.95) * unitScale;
+            const strokeColor =
+              pl.layer === '20_KABEL_PAPI_TWY_RTIL' && pl.color === '2'
+                ? '#eab308'
+                : meta.stroke;
+            const baseSw = (isSelected ? 4.2 : on ? 2.6 : 2.0) * px;
+            const flowSw = (isSelected ? 4.0 : 2.9) * px;
 
             return (
               <g
@@ -782,28 +805,28 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 onClick={(e) => handleSelectCable(pl, idx, e)}
               >
                 {/* Wide transparent hit target for easy clicking */}
-                <path d={d} fill="none" stroke="transparent" strokeWidth={6.5 * unitScale} />
+                <path d={d} fill="none" stroke="transparent" strokeWidth={16 * px} />
                 {/* Subtle base wire */}
                 <path
                   d={d}
                   fill="none"
-                  stroke={isSelected ? 'var(--c-primary)' : meta.stroke}
+                  stroke={isSelected ? 'var(--c-primary)' : strokeColor}
                   strokeWidth={baseSw}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeDasharray={meta.dashed ? `${3.8 * unitScale} ${2.6 * unitScale}` : undefined}
-                  strokeOpacity={animateCables && on ? 0.36 : 0.82}
+                  strokeDasharray={meta.dashed ? `${9 * px} ${7 * px}` : undefined}
+                  strokeOpacity={animateCables && on ? 0.36 : 0.78}
                 />
                 {/* Animated flow overlay */}
                 {animateCables && on && (
                   <path
                     d={d}
                     fill="none"
-                    stroke={meta.stroke}
+                    stroke={strokeColor}
                     strokeWidth={flowSw}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    strokeDasharray={`${4 * unitScale} ${6.5 * unitScale}`}
+                    strokeDasharray={`${9 * px} ${7 * px}`}
                     className="flow-forward"
                   />
                 )}
@@ -811,73 +834,94 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
             );
           })}
 
-          {/* Layer 3a: AGL Vector Shapes (PAPI Boxes, Floodlight Symbols, Landside TWY/Apron Fixtures) */}
+          {/* Layer 3a: Melonguane-Style PAPI Boxes (8×7 rounded rect, --c-error) & Floodlight Concentric Icons */}
           {showAgl &&
-            aglPolys.map((pl, idx) => {
-              const d = ptsToPath(pl.pts, pl.closed);
-              if (!d) return null;
-              let stroke = '#3b82f6';
-              let fill = 'none';
-              let cableLayer = '20_KABEL_PAPI_TWY_RTIL';
-
-              if (pl.layer === '14_AGL_PAPI_FLOOD') {
-                if (pl.color === '1') {
-                  stroke = '#ef4444';
-                  fill = 'rgba(239, 68, 68, 0.35)';
-                  cableLayer = '20_KABEL_PAPI_TWY_RTIL';
-                } else {
-                  stroke = '#06b6d4';
-                  fill = 'rgba(6, 182, 212, 0.25)';
-                  cableLayer = '17_KABEL_FLOODLIGHT';
-                }
-              }
-
-              const on = isCableActive(cableLayer);
+            papiPoints.map((pt, idx) => {
+              const on = isCableActive('20_KABEL_PAPI_TWY_RTIL');
               return (
-                <path
-                  key={`agl-p-${idx}`}
-                  d={d}
-                  fill={pl.closed ? fill : 'none'}
-                  stroke={stroke}
-                  strokeWidth={0.7 * unitScale}
+                <rect
+                  key={`papi-${idx}`}
+                  x={pt.x - 4 * px}
+                  y={pt.y - 3.5 * px}
+                  width={8 * px}
+                  height={7 * px}
+                  rx={1.5 * px}
+                  fill="var(--c-error)"
+                  stroke="var(--bg-surface-solid)"
+                  strokeWidth={1 * px}
                   opacity={on ? 0.95 : 0.14}
                 />
               );
             })}
 
-          {/* Layer 3b: Exact AGL Lamps & PJU Circles */}
+          {showAgl &&
+            floodlightPoints.map((pt, idx) => {
+              const on = isCableActive('17_KABEL_FLOODLIGHT');
+              return (
+                <g key={`fl-${idx}`} opacity={on ? 0.95 : 0.14}>
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={5.5 * px}
+                    fill="var(--c-primary-bg)"
+                    stroke="var(--c-primary)"
+                    strokeWidth={1.8 * px}
+                  />
+                  <circle cx={pt.x} cy={pt.y} r={2 * px} fill="var(--c-primary)" />
+                </g>
+              );
+            })}
+
+          {/* Layer 3b: Exact Melonguane AGL Lamp & PJU Icons (REL C1/C2, THR, END, RTIL, TWY, Apron, PJU) */}
           {showAgl &&
             aglCircles.map((c, idx) => {
-              let fill = '#3b82f6';
-              let stroke = 'var(--bg-surface)';
+              // Skip inner yellow RTIL duplicate dot so RTIL renders as Melonguane's single crisp hollow ring
+              if (c.layer === '12_AGL_THR_END_RTIL' && c.color === '2') {
+                return null;
+              }
+
+              if (c.layer === '16_KABEL_HOUSING_PJU') {
+                const on = isCableActive('16_KABEL_HOUSING_PJU');
+                return (
+                  <g key={`pju-${idx}`} opacity={on ? 0.95 : 0.14}>
+                    <circle
+                      cx={c.x}
+                      cy={c.y}
+                      r={4.8 * px}
+                      fill="var(--c-warning-bg)"
+                      stroke="#f97316"
+                      strokeWidth={1.5 * px}
+                    />
+                    <circle cx={c.x} cy={c.y} r={1.8 * px} fill="#f97316" />
+                  </g>
+                );
+              }
+
+              let fill = 'var(--c-primary)';
               let cableLayer = '20_KABEL_PAPI_TWY_RTIL';
+              let isRtil = false;
 
               if (c.layer === '10_AGL_RWY_C1') {
-                fill = '#f59e0b';
+                fill = 'var(--c-warning)';
                 cableLayer = '18_KABEL_RUNWAY_C1';
               } else if (c.layer === '11_AGL_RWY_C2') {
-                fill = '#a855f7';
+                fill = 'var(--c-secondary)';
                 cableLayer = '19_KABEL_RUNWAY_C2';
               } else if (c.layer === '12_AGL_THR_END_RTIL') {
                 cableLayer = '18_KABEL_RUNWAY_C1';
-                if (c.color === '3') fill = '#10b981'; // Threshold green
-                else if (c.color === '1') fill = '#ef4444'; // End light red
-                else if (c.color === '7') {
-                  fill = '#ffffff';
-                  stroke = '#334155';
-                } else {
-                  fill = '#f59e0b';
+                if (c.color === '3') fill = 'var(--c-success)';
+                else if (c.color === '1') fill = 'var(--c-error)';
+                else {
+                  isRtil = true;
+                  fill = 'var(--text-primary)';
                 }
               } else if (c.layer === '13_AGL_TWY_APRON') {
-                fill = '#3b82f6';
+                fill = 'var(--c-primary)';
                 cableLayer = '20_KABEL_PAPI_TWY_RTIL';
-              } else if (c.layer === '16_KABEL_HOUSING_PJU') {
-                fill = '#10b981';
-                cableLayer = '16_KABEL_HOUSING_PJU';
               }
 
               const on = isCableActive(cableLayer);
-              const r = Math.max(c.r, 1.05 * unitScale);
+              const r = (isRtil ? 3.8 : 3.2) * px;
 
               return (
                 <circle
@@ -885,9 +929,9 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   cx={c.x}
                   cy={c.y}
                   r={r}
-                  fill={fill}
-                  stroke={stroke}
-                  strokeWidth={0.32 * unitScale}
+                  fill={isRtil ? 'var(--bg-surface-solid)' : fill}
+                  stroke={isRtil ? fill : 'var(--bg-surface-solid)'}
+                  strokeWidth={(isRtil ? 1.5 : 0.9) * px}
                   opacity={on ? 0.95 : 0.14}
                 />
               );
@@ -905,7 +949,9 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   fill="none"
                   stroke="var(--text-muted)"
                   strokeOpacity={0.65}
-                  strokeWidth={0.65 * unitScale}
+                  strokeWidth={1.25 * px}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               );
             })}
@@ -919,14 +965,14 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   cy={c.y}
                   r={c.r}
                   fill={isBadge ? 'var(--bg-surface-solid)' : 'var(--c-primary)'}
-                  stroke={isBadge ? 'var(--c-primary)' : 'none'}
-                  strokeWidth={isBadge ? 0.9 * unitScale : 0}
+                  stroke={isBadge ? 'var(--text-primary)' : 'none'}
+                  strokeWidth={isBadge ? 1.4 * px : 0}
                   opacity={0.95}
                 />
               );
             })}
 
-          {/* Layer 4b: DXF Text Labels & Interactive Callouts */}
+          {/* Layer 4b: DXF Text Labels & Interactive Callouts (Melonguane Runway 03/21 & Callout Styling) */}
           {showLabels &&
             sheet.texts.map((tx, idx) => {
               const isRunwayNum = tx.layer === '01_RUNWAY';
@@ -939,14 +985,18 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   : Boolean(LANDSIDE_CALLOUT_INFO[tx.text]);
 
               const fontSize = isRunwayNum
-                ? Math.max(10, tx.h * 0.95)
+                ? 16 * px
                 : isAirsideBadge
                   ? tx.text.length > 3
-                    ? tx.h * 0.72
-                    : tx.h * 0.92
-                  : Math.max(2.6, Math.min(tx.h * 1.1, 4.4) * Math.max(0.82, unitScale * 0.85));
+                    ? 16 * px
+                    : 22 * px
+                  : Math.max(9.5 * px, Math.min(tx.h * 1.1, 13 * px));
 
-              const textY = isAirsideBadge ? tx.y - tx.h * 0.38 : tx.y;
+              const textY = isRunwayNum
+                ? tx.y - tx.h * 0.42
+                : isAirsideBadge
+                  ? tx.y - tx.h * 0.38
+                  : tx.y;
 
               return (
                 <g
@@ -958,7 +1008,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                     x={tx.x}
                     y={textY}
                     fontSize={fontSize}
-                    fontWeight={isRunwayNum || isAirsideBadge ? 800 : 700}
+                    fontFamily={isRunwayNum ? 'var(--font-mono)' : undefined}
+                    fontWeight={isRunwayNum ? 800 : 700}
+                    letterSpacing={isRunwayNum ? '0.1em' : undefined}
+                    opacity={isRunwayNum ? 0.85 : 1}
                     fill={
                       isAirsideBadge
                         ? 'var(--c-primary)'
@@ -967,11 +1020,11 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                           : isMh
                             ? '#2563eb'
                             : isPju
-                              ? '#059669'
+                              ? '#ea580c'
                               : 'var(--text-primary)'
                     }
-                    stroke={isAirsideBadge ? 'none' : 'var(--bg-topology)'}
-                    strokeWidth={isAirsideBadge ? 0 : fontSize * 0.28}
+                    stroke={isAirsideBadge || isRunwayNum ? 'none' : 'var(--bg-topology)'}
+                    strokeWidth={isAirsideBadge || isRunwayNum ? 0 : fontSize * 0.28}
                     paintOrder="stroke"
                     textAnchor="middle"
                     dominantBaseline="central"
