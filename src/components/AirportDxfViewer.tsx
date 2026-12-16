@@ -137,7 +137,7 @@ function ptsToPath(pts: [number, number][], closed: boolean): string {
   return d;
 }
 
-export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, liveOverlay }) => {
+export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = () => {
   // Default terbuka di Sisi Udara (Airside) pas di tengah — fixed tanpa pan/zoom
   const [sheetId, setSheetId] = useState<DxfSheetId>('airside');
   const [activeLayers, setActiveLayers] = useState<string[]>([]);
@@ -907,32 +907,6 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
               );
             })}
         </svg>
-
-        {/* Floating Live DeyeCloud Telemetry Pill (B4 PV / B5b PLTS / B5a Powerhouse) */}
-        {liveOverlay && overview && (
-          <div
-            className="absolute top-3 left-3 rounded-xl border px-3 py-2 shadow-sm backdrop-blur-xs pointer-events-none hidden sm:flex items-center gap-3 text-[11px]"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--bg-surface) 90%, transparent)',
-              borderColor: 'var(--border-hairline)',
-            }}
-          >
-            <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--c-warning-text)' }}>
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--c-warning)' }} />
-              B4 PV: <span className="font-data font-bold">{overview.summary.generationPowerW} W</span>
-            </span>
-            <span style={{ color: 'var(--border-strong)' }}>•</span>
-            <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--c-primary)' }}>
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--c-primary)' }} />
-              B5b PLTS: <span className="font-data font-bold">SOC {overview.summary.batterySoc}%</span>
-            </span>
-            <span style={{ color: 'var(--border-strong)' }}>•</span>
-            <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--c-success)' }}>
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--c-success)' }} />
-              B5a MDP: <span className="font-data font-bold">{overview.summary.consumptionPowerW} W</span>
-            </span>
-          </div>
-        )}
 
         {/* Rotated Compass / Arah Mata Angin (Runway Lurus Horizontal, Utara Geser Sesuai Heading 030°/210°) */}
         {!selectedInfo && (
