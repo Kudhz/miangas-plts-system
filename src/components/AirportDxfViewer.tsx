@@ -698,10 +698,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill={isMainSurface ? 'color-mix(in srgb, var(--text-primary) 10%, var(--bg-surface))' : 'none'}
-                  stroke={isMainSurface ? 'var(--text-primary)' : 'var(--text-muted)'}
-                  strokeOpacity={isMainSurface ? 0.85 : 0.55}
-                  strokeWidth={(isMainSurface ? 1.4 : 1.0) * px}
+                  fill="none"
+                  stroke="var(--text-primary)"
+                  strokeOpacity={isMainSurface ? 0.9 : 0.65}
+                  strokeWidth={1.25 * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -714,10 +714,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill={isMainPad ? 'color-mix(in srgb, var(--text-primary) 6%, transparent)' : 'none'}
-                  stroke={isMainPad ? 'var(--text-primary)' : 'var(--text-muted)'}
-                  strokeOpacity={isMainPad ? 0.78 : 0.45}
-                  strokeWidth={(isMainPad ? 1.25 : 0.85) * px}
+                  fill="none"
+                  stroke="var(--text-primary)"
+                  strokeOpacity={isMainPad ? 0.9 : 0.6}
+                  strokeWidth={(isMainPad ? 1.25 : 1.0) * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
