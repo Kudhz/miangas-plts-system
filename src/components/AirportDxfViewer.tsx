@@ -506,11 +506,28 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = () => {
         >
           {/* Layer 1: Clean Theme-Aware CAD Base Drawing (Melonguane Grid Map Style) */}
           {infraPolys.map((pl, idx) => {
-            if ((pl.layer === '08_GARIS_PANTAI' || pl.layer === '07_PAGAR_PERIMETER') && !showPerimeter) {
+            if ((pl.layer === '08_GARIS_PANTAI' || pl.layer === '07_PAGAR_PERIMETER' || pl.layer === '07_GERBANG_PORTAL') && !showPerimeter) {
               return null;
             }
             const d = ptsToPath(pl.pts, pl.closed);
             if (!d) return null;
+
+            if (pl.layer === '07_GERBANG_PORTAL') {
+              const isPost = pl.color === '1';
+              return (
+                <path
+                  key={`inf-${idx}`}
+                  d={d}
+                  fill="none"
+                  stroke={isPost ? '#ef4444' : '#eab308'}
+                  strokeOpacity={0.95}
+                  strokeWidth={(isPost ? 1.8 : 1.6) * infraPx}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={isPost ? undefined : `${4 * infraPx} ${2.5 * infraPx}`}
+                />
+              );
+            }
 
             if (pl.layer === '08_GARIS_PANTAI') {
               return (
