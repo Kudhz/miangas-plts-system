@@ -3,11 +3,11 @@
 :root {
   /* AI Agent Manager 60-30-10 Palette — Light Mode (Default) */
   --bg-canvas: #f4f6f9;      /* 60% base */
-  --bg-surface: rgba(255, 255, 255, 0.72);  /* 30% secondary — glass */
+  --bg-surface: rgba(255, 255, 255, 0.55);  /* 30% secondary — glass */
   --bg-surface-solid: #ffffff;              /* solid fallback: menu, select, tooltip */
-  --bg-chrome: rgba(244, 246, 249, 0.72);   /* header & app bar */
+  --bg-chrome: rgba(244, 246, 249, 0.62);   /* header & app bar */
   --bg-subtle: #edf1f7;
-  --bg-subtle-glass: rgba(237, 241, 247, 0.62);
+  --bg-subtle-glass: rgba(237, 241, 247, 0.55);
   --bg-elevated: #e3e8f0;
   --bg-hero: #0b1b36;        /* Deep navy matching #007aff */
   --bg-hero-card: rgba(255, 255, 255, 0.08);
@@ -18,10 +18,11 @@
   --border-strong: #cbd5e1;
 
   /* Glassmorphism layer */
-  --glass-border: rgba(255, 255, 255, 0.70);
+  --glass-border: rgba(255, 255, 255, 0.90);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --glass-blur: 18px;
   --glass-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.06),
     0 1px 2px rgba(15, 23, 42, 0.06),
     0 6px 12px -4px rgba(15, 23, 42, 0.08),
     0 18px 36px -12px rgba(15, 23, 42, 0.14);
@@ -31,10 +32,10 @@
     0 28px 52px -16px rgba(15, 23, 42, 0.18);
   --shadow-inset: inset 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-control: 0 1px 2px rgba(15, 23, 42, 0.07), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
-  --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
-  --glow-1: rgba(0, 122, 255, 0.20);
-  --glow-2: rgba(99, 102, 241, 0.16);
-  --glow-3: rgba(16, 185, 129, 0.14);
+  --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.075'/%3E%3C/svg%3E");
+  --glow-1: rgba(0, 122, 255, 0.34);
+  --glow-2: rgba(99, 102, 241, 0.26);
+  --glow-3: rgba(16, 185, 129, 0.22);
 
   /* 10% Accent (#007aff) + Semantic Energy Colors */
   --c-primary: #007aff;
@@ -96,10 +97,11 @@ html.dark {
   --border-strong: #2f3a4d;
 
   /* Glassmorphism layer */
-  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border: rgba(255, 255, 255, 0.14);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --glass-blur: 18px;
   --glass-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
     0 1px 2px rgba(0, 0, 0, 0.45),
     0 8px 16px -6px rgba(0, 0, 0, 0.42),
     0 24px 48px -16px rgba(0, 0, 0, 0.55);

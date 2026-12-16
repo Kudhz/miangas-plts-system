@@ -201,7 +201,7 @@ export const applyThemeAndPalette = (theme: ThemeMode, palettes: ThemePalettes) 
   const secRgb = hexToRgb(active.secondary);
   const canvasRgb = hexToRgb(active.base);
   const subtleRgb = hexToRgb(subtleHex);
-  const surfaceAlpha = isDark ? 0.62 : 0.72;
+  const surfaceAlpha = isDark ? 0.62 : 0.55;
   const glow2Rgb = hexToRgb(hslToHex(accHsl.h + 42, clamp(accHsl.s, 40, 80), isDark ? 55 : 60));
   const glow3Rgb = hexToRgb(hslToHex(accHsl.h - 48, clamp(accHsl.s, 35, 75), isDark ? 50 : 62));
 
@@ -222,14 +222,14 @@ export const applyThemeAndPalette = (theme: ThemeMode, palettes: ThemePalettes) 
     '--bg-canvas': active.base,
     '--bg-surface': `rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, ${surfaceAlpha})`,
     '--bg-surface-solid': active.secondary,
-    '--bg-chrome': `rgba(${canvasRgb.r}, ${canvasRgb.g}, ${canvasRgb.b}, ${isDark ? 0.70 : 0.72})`,
+    '--bg-chrome': `rgba(${canvasRgb.r}, ${canvasRgb.g}, ${canvasRgb.b}, ${isDark ? 0.70 : 0.62})`,
     '--bg-subtle': subtleHex,
-    '--bg-subtle-glass': `rgba(${subtleRgb.r}, ${subtleRgb.g}, ${subtleRgb.b}, ${isDark ? 0.58 : 0.62})`,
-    '--glass-border': isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.70)',
+    '--bg-subtle-glass': `rgba(${subtleRgb.r}, ${subtleRgb.g}, ${subtleRgb.b}, ${isDark ? 0.58 : 0.55})`,
+    '--glass-border': isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.90)',
     '--glass-highlight': isDark ? 'inset 0 1px 0 rgba(255, 255, 255, 0.08)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.85)',
     '--glass-shadow': isDark
-      ? '0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 16px -6px rgba(0, 0, 0, 0.42), 0 24px 48px -16px rgba(0, 0, 0, 0.55)'
-      : '0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 12px -4px rgba(15, 23, 42, 0.08), 0 18px 36px -12px rgba(15, 23, 42, 0.14)',
+      ? '0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 16px -6px rgba(0, 0, 0, 0.42), 0 24px 48px -16px rgba(0, 0, 0, 0.55)'
+      : '0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 12px -4px rgba(15, 23, 42, 0.08), 0 18px 36px -12px rgba(15, 23, 42, 0.14)',
     '--glass-shadow-hover': isDark
       ? '0 2px 4px rgba(0, 0, 0, 0.50), 0 12px 24px -8px rgba(0, 0, 0, 0.48), 0 34px 64px -20px rgba(0, 0, 0, 0.62)'
       : '0 2px 4px rgba(15, 23, 42, 0.07), 0 10px 20px -6px rgba(15, 23, 42, 0.10), 0 28px 52px -16px rgba(15, 23, 42, 0.18)',
@@ -237,9 +237,9 @@ export const applyThemeAndPalette = (theme: ThemeMode, palettes: ThemePalettes) 
     '--shadow-control': isDark
       ? '0 1px 2px rgba(0, 0, 0, 0.40), 0 2px 6px -2px rgba(0, 0, 0, 0.45)'
       : '0 1px 2px rgba(15, 23, 42, 0.07), 0 2px 6px -2px rgba(15, 23, 42, 0.08)',
-    '--glow-1': `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${isDark ? 0.28 : 0.20})`,
-    '--glow-2': `rgba(${glow2Rgb.r}, ${glow2Rgb.g}, ${glow2Rgb.b}, ${isDark ? 0.20 : 0.16})`,
-    '--glow-3': `rgba(${glow3Rgb.r}, ${glow3Rgb.g}, ${glow3Rgb.b}, ${isDark ? 0.18 : 0.14})`,
+    '--glow-1': `rgba(${accRgb.r}, ${accRgb.g}, ${accRgb.b}, ${isDark ? 0.28 : 0.34})`,
+    '--glow-2': `rgba(${glow2Rgb.r}, ${glow2Rgb.g}, ${glow2Rgb.b}, ${isDark ? 0.20 : 0.26})`,
+    '--glow-3': `rgba(${glow3Rgb.r}, ${glow3Rgb.g}, ${glow3Rgb.b}, ${isDark ? 0.18 : 0.22})`,
     '--bg-elevated': elevatedHex,
     '--bg-topology': subtleHex,
     '--bg-dot': borderHex,
