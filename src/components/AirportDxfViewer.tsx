@@ -682,12 +682,11 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   key={`inf-${idx}`}
                   d={d}
                   fill="none"
-                  stroke="var(--text-muted)"
-                  strokeOpacity={0.55}
-                  strokeWidth={1.1 * px}
+                  stroke="#ff00bf"
+                  strokeOpacity={0.9}
+                  strokeWidth={1.25 * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeDasharray={`${7 * px} ${5 * px}`}
                 />
               );
             }
@@ -700,7 +699,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill="none"
                   stroke="var(--text-primary)"
-                  strokeOpacity={isMainSurface ? 0.9 : 0.65}
+                  strokeOpacity={isMainSurface ? 0.9 : 0.7}
                   strokeWidth={1.25 * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -708,16 +707,37 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
               );
             }
 
-            if (pl.layer === '02_TAXIWAY' || pl.layer === '03_APRON') {
-              const isMainPad = pl.closed && pl.lengthM > 150;
+            if (pl.layer === '02_TAXIWAY') {
+              const isCenterline = pl.color === '2';
               return (
                 <path
                   key={`inf-${idx}`}
                   d={d}
                   fill="none"
-                  stroke="var(--text-primary)"
-                  strokeOpacity={isMainPad ? 0.9 : 0.6}
-                  strokeWidth={(isMainPad ? 1.25 : 1.0) * px}
+                  stroke={isCenterline ? '#eab308' : 'var(--text-primary)'}
+                  strokeOpacity={0.9}
+                  strokeWidth={1.25 * px}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              );
+            }
+
+            if (pl.layer === '03_APRON') {
+              const strokeColor =
+                pl.color === '1'
+                  ? '#ef4444'
+                  : pl.color === '8'
+                    ? '#7f7f7f'
+                    : 'var(--text-primary)';
+              return (
+                <path
+                  key={`inf-${idx}`}
+                  d={d}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeOpacity={0.9}
+                  strokeWidth={1.25 * px}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
