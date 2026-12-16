@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ZoomIn,
   ZoomOut,
-  RotateCcw,
+  Maximize2,
   Plane,
   Building2,
   Layers,
@@ -157,6 +157,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
   const [showPerimeter, setShowPerimeter] = useState(true);
   const [animateCables, setAnimateCables] = useState(true);
   const [cursorMeters, setCursorMeters] = useState<{ x: number; y: number } | null>(null);
+  const [selectedCableIdx, setSelectedCableIdx] = useState<number | null>(null);
   const [selectedInfo, setSelectedInfo] = useState<{
     title: string;
     badge: string;
@@ -167,6 +168,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
   const sheet = AIRPORT_DXF_SHEETS[sheetId];
   const defaultVb = sheet.defaultViewBox;
+  const zoomPct = Math.round((defaultVb.w / vb.w) * 100);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const panRef = useRef<{
@@ -180,6 +182,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     setSheetId(next);
     setVb(AIRPORT_DXF_SHEETS[next].defaultViewBox);
     setSelectedInfo(null);
+    setSelectedCableIdx(null);
     setCursorMeters(null);
   };
 
@@ -322,10 +325,11 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     return steps.find((s) => s >= approx) ?? 400;
   }, [vb.w]);
 
-  const handleSelectCable = (pl: DxfPolyline, e: React.MouseEvent) => {
+  const handleSelectCable = (pl: DxfPolyline, idx: number, e: React.MouseEvent) => {
     e.stopPropagation();
     const meta = CABLE_META_MAP.get(pl.layer);
     if (!meta) return;
+    setSelectedCableIdx(idx);
     const totalM = sheet.cableLengthsM[pl.layer] ?? pl.lengthM;
     setSelectedInfo({
       title: meta.label,
@@ -338,6 +342,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
   const handleSelectCallout = (text: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    setSelectedCableIdx(null);
     const info =
       sheetId === 'airside'
         ? AIRSIDE_CALLOUT_INFO[text]
@@ -470,6 +475,12 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
+          <span
+            className="text-[11px] font-data font-semibold w-10 text-center"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {zoomPct}%
+          </span>
           <button
             type="button"
             onClick={() => zoomAt(0.76)}
@@ -487,16 +498,17 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           <button
             type="button"
             onClick={resetView}
-            className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
+            className="px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ui-hover-surface inline-flex items-center gap-1"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-secondary)',
+              backgroundColor: zoomPct === 100 ? 'var(--c-primary-bg)' : 'var(--bg-surface)',
+              borderColor: zoomPct === 100 ? 'var(--c-primary)' : 'var(--border-hairline)',
+              color: zoomPct === 100 ? 'var(--c-primary)' : 'var(--text-secondary)',
             }}
-            aria-label="Pas di tengah"
-            title="Reset posisi pas di tengah"
+            aria-label="Fit canvas"
+            title="Pas di tengah layar"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <Maximize2 className="h-3 w-3" />
+            Fit
           </button>
 
           <div
@@ -617,9 +629,12 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onWheel={handleWheel}
-          onClick={() => setSelectedInfo(null)}
+          onClick={() => {
+            setSelectedInfo(null);
+            setSelectedCableIdx(null);
+          }}
         >
-          {/* Layer 1: Infrastructure (Coastline, Perimeter, Access, Runway, Taxiway, Apron, Buildings) */}
+          {/* Layer 1: Clean Theme-Aware CAD Base Drawing (Melonguane Grid Map Style) */}
           {infraPolys.map((pl, idx) => {
             if ((pl.layer === '08_GARIS_PANTAI' || pl.layer === '07_PAGAR_PERIMETER') && !showPerimeter) {
               return null;
@@ -634,9 +649,11 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill="none"
                   stroke="#06b6d4"
-                  strokeOpacity={0.42}
-                  strokeWidth={0.85 * unitScale}
-                  strokeDasharray={`${4.5 * unitScale} ${3 * unitScale}`}
+                  strokeOpacity={0.5}
+                  strokeWidth={0.75 * unitScale}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={`${4 * unitScale} ${3 * unitScale}`}
                 />
               );
             }
@@ -647,10 +664,12 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   key={`inf-${idx}`}
                   d={d}
                   fill="none"
-                  stroke="#b91c1c"
+                  stroke="var(--text-muted)"
                   strokeOpacity={0.5}
-                  strokeWidth={0.85 * unitScale}
-                  strokeDasharray={`${3.8 * unitScale} ${2.8 * unitScale}`}
+                  strokeWidth={0.7 * unitScale}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={`${3.5 * unitScale} ${2.8 * unitScale}`}
                 />
               );
             }
@@ -661,10 +680,12 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill={isMainSurface ? 'color-mix(in srgb, var(--text-primary) 20%, var(--bg-surface))' : 'none'}
-                  stroke={isMainSurface ? 'var(--text-secondary)' : 'var(--text-muted)'}
-                  strokeOpacity={isMainSurface ? 0.72 : 0.45}
-                  strokeWidth={(isMainSurface ? 0.95 : 0.55) * unitScale}
+                  fill={isMainSurface ? 'color-mix(in srgb, var(--text-primary) 5%, transparent)' : 'none'}
+                  stroke={isMainSurface ? 'var(--text-primary)' : 'var(--text-muted)'}
+                  strokeOpacity={isMainSurface ? 0.8 : 0.45}
+                  strokeWidth={(isMainSurface ? 0.85 : 0.5) * unitScale}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               );
             }
@@ -675,10 +696,12 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill={isMainPad ? 'color-mix(in srgb, var(--text-primary) 12%, var(--bg-surface))' : 'none'}
-                  stroke="var(--border-strong)"
-                  strokeOpacity={isMainPad ? 0.85 : 0.48}
-                  strokeWidth={(isMainPad ? 0.75 : 0.45) * unitScale}
+                  fill="none"
+                  stroke={isMainPad ? 'var(--text-primary)' : 'var(--text-muted)'}
+                  strokeOpacity={isMainPad ? 0.72 : 0.42}
+                  strokeWidth={(isMainPad ? 0.7 : 0.42) * unitScale}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               );
             }
@@ -688,16 +711,17 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill={pl.closed ? 'color-mix(in srgb, var(--bg-subtle) 65%, transparent)' : 'none'}
-                  stroke="var(--border-strong)"
-                  strokeOpacity={0.6}
-                  strokeWidth={0.6 * unitScale}
+                  fill="none"
+                  stroke="var(--text-muted)"
+                  strokeOpacity={0.5}
+                  strokeWidth={0.55 * unitScale}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               );
             }
 
             if (pl.layer === '06_BUILDINGS_LANDSIDE') {
-              // Identify 12 PV Array sub-strings (perimeter ~39.6m) & PV Array enclosure (~130.8m) vs Powerhouse (~71.8m / ~40.4m)
               const isPvRow = pl.closed && pl.lengthM >= 38 && pl.lengthM <= 40.2;
               const isPvFrame = pl.closed && pl.lengthM >= 129 && pl.lengthM <= 133;
               const isPowerhouse = pl.closed && ((pl.lengthM >= 70 && pl.lengthM <= 74) || (pl.lengthM >= 40.2 && pl.lengthM <= 42));
@@ -707,19 +731,22 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill={
                     isPvRow || isPvFrame
-                      ? 'color-mix(in srgb, var(--c-primary) 30%, var(--bg-surface))'
+                      ? 'color-mix(in srgb, var(--c-primary) 12%, transparent)'
                       : isPowerhouse
-                        ? 'color-mix(in srgb, var(--c-success) 26%, var(--bg-surface))'
-                        : 'color-mix(in srgb, var(--c-primary-bg) 52%, var(--bg-surface))'
+                        ? 'color-mix(in srgb, var(--c-success) 12%, transparent)'
+                        : 'color-mix(in srgb, var(--text-primary) 4%, transparent)'
                   }
                   stroke={
                     isPvRow || isPvFrame
                       ? 'var(--c-primary)'
                       : isPowerhouse
                         ? 'var(--c-success)'
-                        : 'var(--border-strong)'
+                        : 'var(--text-primary)'
                   }
-                  strokeWidth={0.75 * unitScale}
+                  strokeOpacity={isPvRow || isPvFrame || isPowerhouse ? 0.85 : 0.72}
+                  strokeWidth={0.7 * unitScale}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               );
             }
@@ -729,39 +756,44 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 key={`inf-${idx}`}
                 d={d}
                 fill="none"
-                stroke="var(--border-strong)"
-                strokeWidth={0.6 * unitScale}
+                stroke="var(--text-secondary)"
+                strokeOpacity={0.65}
+                strokeWidth={0.55 * unitScale}
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
             );
           })}
 
-          {/* Layer 2: 6 DXF Electrical Cable Layers (Thinner, Crisp Vector Routes) */}
+          {/* Layer 2: 6 DXF Electrical Cable Layers (Melonguane-Style Thin Crisp Animated Flows) */}
           {cablePolys.map((pl, idx) => {
             const meta = CABLE_META_MAP.get(pl.layer);
             if (!meta) return null;
             const d = ptsToPath(pl.pts, pl.closed);
             const on = isCableActive(pl.layer);
-            const sw = (on ? 0.95 : 0.55) * unitScale;
+            const isSelected = selectedCableIdx === idx;
+            const baseSw = (isSelected ? 1.45 : on ? 0.85 : 0.55) * unitScale;
+            const flowSw = (isSelected ? 1.35 : 0.95) * unitScale;
 
             return (
               <g
                 key={`cab-${idx}`}
-                opacity={on ? 0.95 : 0.12}
+                opacity={on || isSelected ? 1 : 0.14}
                 className="cursor-pointer"
-                onClick={(e) => handleSelectCable(pl, e)}
+                onClick={(e) => handleSelectCable(pl, idx, e)}
               >
                 {/* Wide transparent hit target for easy clicking */}
                 <path d={d} fill="none" stroke="transparent" strokeWidth={6.5 * unitScale} />
-                {/* Base cable line */}
+                {/* Subtle base wire */}
                 <path
                   d={d}
                   fill="none"
-                  stroke={meta.stroke}
-                  strokeWidth={sw}
+                  stroke={isSelected ? 'var(--c-primary)' : meta.stroke}
+                  strokeWidth={baseSw}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeDasharray={meta.dashed ? `${3.8 * unitScale} ${2.6 * unitScale}` : undefined}
-                  strokeOpacity={animateCables && on ? 0.42 : 0.92}
+                  strokeOpacity={animateCables && on ? 0.36 : 0.82}
                 />
                 {/* Animated flow overlay */}
                 {animateCables && on && (
@@ -769,7 +801,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                     d={d}
                     fill="none"
                     stroke={meta.stroke}
-                    strokeWidth={sw}
+                    strokeWidth={flowSw}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeDasharray={`${4 * unitScale} ${6.5 * unitScale}`}
@@ -978,6 +1010,57 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           </div>
         )}
 
+        {/* Rotated Compass / Arah Mata Angin (Runway Lurus Horizontal, Utara Geser Sesuai Heading 030°/210°) */}
+        {!selectedInfo && (
+          <div
+            className="absolute top-3 right-3 rounded-xl border px-2.5 py-2 shadow-sm backdrop-blur-xs pointer-events-none flex flex-col items-center gap-0.5"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--bg-surface) 90%, transparent)',
+              borderColor: 'var(--border-hairline)',
+            }}
+            title={`Arah Utara (geser ${sheet.northAngleDeg}° terhadap RWY 03/21 horizontal)`}
+          >
+            <svg width="52" height="52" viewBox="0 0 56 56" className="block">
+              {/* Outer compass ring */}
+              <circle
+                cx="28"
+                cy="28"
+                r="24"
+                fill="none"
+                stroke="var(--border-strong)"
+                strokeWidth="1"
+                strokeDasharray="2 2"
+              />
+              {/* Rotated North/South/East/West needles */}
+              <g transform={`rotate(${sheet.northAngleDeg} 28 28)`}>
+                {/* Subtle cross axis (W-E) */}
+                <line x1="12" y1="28" x2="44" y2="28" stroke="var(--text-muted)" strokeWidth="0.9" strokeOpacity="0.55" />
+                {/* South tail */}
+                <polygon points="28,46 24.5,28 31.5,28" fill="var(--text-muted)" fillOpacity="0.35" />
+                {/* North pointer */}
+                <polygon points="28,8 24.5,28 31.5,28" fill="var(--c-error)" />
+                <circle cx="28" cy="28" r="2.2" fill="var(--bg-surface-solid)" stroke="var(--text-primary)" strokeWidth="1" />
+                {/* 'U' label rotated upright at tip */}
+                <text
+                  x="28"
+                  y="4.5"
+                  fontSize="8.5"
+                  fontWeight="800"
+                  fill="var(--c-error)"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  transform={`rotate(${-sheet.northAngleDeg} 28 4.5)`}
+                >
+                  U
+                </text>
+              </g>
+            </svg>
+            <span className="text-[9px] font-data font-semibold tracking-tight" style={{ color: 'var(--text-muted)' }}>
+              RWY 03/21
+            </span>
+          </div>
+        )}
+
         {/* Selected Cable / Callout Info Popover */}
         {selectedInfo && (
           <div
@@ -1001,7 +1084,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedInfo(null)}
+                onClick={() => {
+                  setSelectedInfo(null);
+                  setSelectedCableIdx(null);
+                }}
                 className="p-0.5 rounded cursor-pointer"
                 style={{ color: 'var(--text-muted)' }}
               >
