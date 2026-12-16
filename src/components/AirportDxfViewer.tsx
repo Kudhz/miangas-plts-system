@@ -610,11 +610,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
       {/* Interactive 1:1 Vector DXF Viewport — Centered Fit Without Scrollbars */}
       <div
-        className="relative w-full overflow-hidden"
+        className="scada-canvas relative w-full overflow-hidden"
         style={{
           height: 'min(70vh, 640px)',
           minHeight: '420px',
-          backgroundColor: 'var(--bg-canvas)',
         }}
       >
         <svg
@@ -971,7 +970,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                               ? '#059669'
                               : 'var(--text-primary)'
                     }
-                    stroke={isAirsideBadge ? 'none' : 'var(--bg-canvas)'}
+                    stroke={isAirsideBadge ? 'none' : 'var(--bg-topology)'}
                     strokeWidth={isAirsideBadge ? 0 : fontSize * 0.28}
                     paintOrder="stroke"
                     textAnchor="middle"
