@@ -464,7 +464,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
               color: showPerimeter ? 'var(--c-primary)' : 'var(--text-muted)',
             }}
           >
-            Pagar/Pantai
+            Pagar
           </button>
           <button
             type="button"
