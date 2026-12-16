@@ -11,6 +11,8 @@ import {
   Compass,
   Info,
   X,
+  Download,
+  FileText,
 } from 'lucide-react';
 import { AIRPORT_DXF_DATA, type DxfPolyline } from './airportDxfData';
 import type { OverviewResponse } from '../types';
@@ -440,6 +442,40 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
+
+          <div
+            className="h-4 w-px mx-0.5 hidden sm:block"
+            style={{ backgroundColor: 'var(--border-hairline)' }}
+          />
+
+          <a
+            href="/cad/miangas_panel_listrik_AFL.dxf"
+            download="miangas_panel_listrik_AFL.dxf"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ui-hover-surface"
+            style={{
+              backgroundColor: 'var(--c-primary-bg)',
+              borderColor: 'var(--c-primary)',
+              color: 'var(--c-primary)',
+            }}
+            title="Unduh file AutoCAD DXF (2 Lembar Standar Kemenhub / UPBU Melonguane)"
+          >
+            <Download className="h-3 w-3" />
+            DXF
+          </a>
+          <a
+            href="/cad/miangas_panel_listrik_AFL.pdf"
+            download="miangas_panel_listrik_AFL.pdf"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ui-hover-surface"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--text-secondary)',
+            }}
+            title="Unduh file PDF A3 (2 Lembar Sisi Udara & Sisi Darat)"
+          >
+            <FileText className="h-3 w-3" />
+            PDF
+          </a>
         </div>
       </div>
 
