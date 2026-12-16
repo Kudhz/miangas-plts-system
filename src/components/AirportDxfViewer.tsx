@@ -201,6 +201,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
   // Proportional pixel unit matched 1:1 to Melonguane 1600px Grid Map canvas
   const px = useMemo(() => vb.w / 1600, [vb.w]);
+  // Slightly thicker non-cable CAD linework on Sisi Darat (1:4.10) while keeping cable thickness unchanged
+  const infraPx = sheetId === 'landside' ? px * 1.85 : px;
 
   const zoomAt = (factor: number, cx?: number, cy?: number) => {
     setVb((prev) => {
@@ -418,7 +420,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
             }}
           >
             <Building2 className="h-3 w-3" />
-            Sisi Darat (1:1500)
+            Sisi Darat (1:4.10)
           </button>
         </div>
 
@@ -668,10 +670,10 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   fill="none"
                   stroke="#06b6d4"
                   strokeOpacity={0.55}
-                  strokeWidth={1.25 * px}
+                  strokeWidth={1.25 * infraPx}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeDasharray={`${8 * px} ${6 * px}`}
+                  strokeDasharray={`${8 * infraPx} ${6 * infraPx}`}
                 />
               );
             }
@@ -684,7 +686,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   fill="none"
                   stroke="#ff00bf"
                   strokeOpacity={0.9}
-                  strokeWidth={1.25 * px}
+                  strokeWidth={1.25 * infraPx}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -700,7 +702,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   fill="none"
                   stroke="var(--text-primary)"
                   strokeOpacity={isMainSurface ? 0.9 : 0.7}
-                  strokeWidth={1.25 * px}
+                  strokeWidth={1.25 * infraPx}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -716,7 +718,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   fill="none"
                   stroke={isCenterline ? '#eab308' : 'var(--text-primary)'}
                   strokeOpacity={0.9}
-                  strokeWidth={1.25 * px}
+                  strokeWidth={1.25 * infraPx}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -737,7 +739,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   fill="none"
                   stroke={strokeColor}
                   strokeOpacity={0.9}
-                  strokeWidth={1.25 * px}
+                  strokeWidth={1.25 * infraPx}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -751,8 +753,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill="none"
                   stroke="var(--text-muted)"
-                  strokeOpacity={0.55}
-                  strokeWidth={1.0 * px}
+                  strokeOpacity={0.65}
+                  strokeWidth={1.0 * infraPx}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -781,8 +783,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                         ? 'var(--c-success)'
                         : 'var(--text-primary)'
                   }
-                  strokeOpacity={isPvRow || isPvFrame || isPowerhouse ? 0.88 : 0.78}
-                  strokeWidth={1.25 * px}
+                  strokeOpacity={isPvRow || isPvFrame || isPowerhouse ? 0.9 : 0.85}
+                  strokeWidth={1.25 * infraPx}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -795,8 +797,8 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 d={d}
                 fill="none"
                 stroke="var(--text-secondary)"
-                strokeOpacity={0.7}
-                strokeWidth={1.1 * px}
+                strokeOpacity={0.75}
+                strokeWidth={1.1 * infraPx}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
