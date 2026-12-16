@@ -636,10 +636,10 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
             aria-hidden="true"
           />
           <div
-            className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border p-6 shadow-2xl transition-all duration-200 ease-out"
+            className="glass-frosted relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border p-6 shadow-2xl transition-all duration-200 ease-out"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-strong)',
+              backgroundColor: 'var(--glass-frosted-bg)',
+              borderColor: 'var(--glass-frosted-border)',
               opacity: userModalVisible ? 1 : 0,
               transform: userModalVisible ? 'scale(1) translateY(0)' : 'scale(0.96) translateY(6px)',
             }}

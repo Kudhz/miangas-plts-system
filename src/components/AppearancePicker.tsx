@@ -119,7 +119,7 @@ export const AppearancePicker: React.FC<AppearancePickerProps> = ({
   const modalNode = modalMounted
     ? createPortal(
         <div
-          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4 transition-opacity duration-200 ease-out ${
+          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/45 backdrop-blur-[6px] p-4 transition-opacity duration-200 ease-out ${
             modalVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
           }`}
           role="dialog"
@@ -130,7 +130,7 @@ export const AppearancePicker: React.FC<AppearancePickerProps> = ({
           }}
         >
           <div
-            className="scada-panel w-full max-w-xl max-h-[88dvh] flex flex-col overflow-hidden transition-all duration-200 ease-out"
+            className="scada-panel glass-frosted w-full max-w-xl max-h-[88dvh] flex flex-col overflow-hidden transition-all duration-200 ease-out"
             style={{
               opacity: modalVisible ? 1 : 0,
               transform: modalVisible ? 'scale(1) translateY(0)' : 'scale(0.96) translateY(6px)',

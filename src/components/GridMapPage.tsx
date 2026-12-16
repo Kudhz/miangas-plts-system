@@ -3381,7 +3381,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
           <form
             onSubmit={handleCreateMap}
             onClick={(e) => e.stopPropagation()}
-            className="scada-panel w-full max-w-md p-5 space-y-4 transition-all duration-200 ease-out"
+            className="scada-panel glass-frosted w-full max-w-md p-5 space-y-4 transition-all duration-200 ease-out"
             style={{
               opacity: createVisible ? 1 : 0,
               transform: createVisible ? 'scale(1) translateY(0)' : 'scale(0.96) translateY(6px)',

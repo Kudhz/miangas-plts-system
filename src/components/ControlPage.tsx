@@ -393,7 +393,7 @@ export const ControlPage: React.FC<ControlPageProps> = ({ inverterSn }) => {
             aria-modal="true"
             aria-labelledby="confirm-control-title"
           >
-            <div className="scada-panel w-full max-w-md max-h-[88dvh] overflow-y-auto p-6">
+            <div className="scada-panel glass-frosted w-full max-w-md max-h-[88dvh] overflow-y-auto p-6">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" style={{ color: 'var(--accent-solar)' }} />
                 <div>
