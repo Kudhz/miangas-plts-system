@@ -199,10 +199,13 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
   const isCableActive = (layerId: string) =>
     activeLayers.length === 0 || activeLayers.includes(layerId);
 
-  // Proportional pixel unit matched 1:1 to Melonguane 1600px Grid Map canvas
+  // Proportional pixel unit matched to Melonguane 1600px Grid Map canvas
   const px = useMemo(() => vb.w / 1600, [vb.w]);
-  // Slightly thicker non-cable CAD linework on Sisi Darat (1:4.10) while keeping cable thickness unchanged
-  const infraPx = sheetId === 'landside' ? px * 1.85 : px;
+  // Height-aware CAD line unit so square/tall sheets (Sisi Darat) don't shrink to sub-pixel hairlines
+  const infraPx = useMemo(() => {
+    const screenUnit = Math.max(vb.w / 1600, vb.h / 640);
+    return sheetId === 'landside' ? screenUnit * 1.45 : screenUnit * 1.15;
+  }, [vb.w, vb.h, sheetId]);
 
   const zoomAt = (factor: number, cx?: number, cy?: number) => {
     setVb((prev) => {
