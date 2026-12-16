@@ -2,8 +2,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ZoomIn,
   ZoomOut,
-  Maximize2,
-  MapPin,
+  RotateCcw,
+  Plane,
+  Building2,
   Layers,
   Activity,
   Eye,
@@ -14,7 +15,11 @@ import {
   Download,
   FileText,
 } from 'lucide-react';
-import { AIRPORT_DXF_DATA, type DxfPolyline } from './airportDxfData';
+import {
+  AIRPORT_DXF_SHEETS,
+  type DxfPolyline,
+  type DxfSheetId,
+} from './airportDxfData';
 import type { OverviewResponse } from '../types';
 
 interface AirportDxfViewerProps {
@@ -33,50 +38,50 @@ interface CableLayerMeta {
 
 const CABLE_LAYERS: CableLayerMeta[] = [
   {
-    id: '15_CABLE_LV_FEEDER',
+    id: '15_KABEL_LV_FEEDER',
     code: '15_LV_FEEDER',
     label: 'Power LV Feeder',
-    description: 'Kabel Power Tanah & Distribusi Bangunan Utama (Eksisting)',
+    description: 'Kabel Power Tanah & Distribusi Bangunan Utama (PLTS → PH → Terminal/Kantor/PKP-PK)',
     stroke: '#ef4444',
     dashed: true,
   },
   {
-    id: '16_CABLE_HOUSING_PJU',
+    id: '16_KABEL_HOUSING_PJU',
     code: '16_HOUSING_PJU',
     label: 'Perumahan & PJU',
-    description: 'Kabel Distribusi Rumah Dinas (R1–R7), Pos Jaga (B8) & 4× PJU',
+    description: 'Kabel Distribusi Rumah Dinas (R1–R7), Pos Jaga (B8) & 4× PJU Sisi Darat',
     stroke: '#10b981',
     dashed: true,
   },
   {
-    id: '17_CABLE_FLOODLIGHT',
+    id: '17_KABEL_FLOODLIGHT',
     code: '17_FLOODLIGHT',
     label: 'Floodlight Apron',
-    description: 'Kabel 4× Floodlight Apron (@15 m, stop FL4)',
+    description: 'Kabel 4× Floodlight Apron (@15 m, FL1–FL4)',
     stroke: '#06b6d4',
     dashed: true,
   },
   {
-    id: '18_CABLE_FL2XCY_C1',
-    code: '18_FL2XCY_C1',
+    id: '18_KABEL_RUNWAY_C1',
+    code: '18_RUNWAY_C1',
     label: 'FL2XCY Circuit 1',
-    description: 'Sirkuit 1 REL Stasiun Ganjil (26 unit) + Threshold/End',
+    description: 'Sirkuit 1 Runway Edge Lights (REL Ganjil, 26 unit) + Threshold/End',
     stroke: '#f59e0b',
     dashed: false,
   },
   {
-    id: '19_CABLE_FL2XCY_C2',
-    code: '19_FL2XCY_C2',
+    id: '19_KABEL_RUNWAY_C2',
+    code: '19_RUNWAY_C2',
     label: 'FL2XCY Circuit 2',
-    description: 'Sirkuit 2 REL Stasiun Genap (24 unit) + Threshold/End',
+    description: 'Sirkuit 2 Runway Edge Lights (REL Genap, 24 unit) + Threshold/End',
     stroke: '#a855f7',
     dashed: false,
   },
   {
-    id: '20_CABLE_FL2XCY_PAPI_TWY',
-    code: '20_PAPI_TWY',
-    label: 'PAPI 21/03, TWY & Apron',
-    description: 'FL2XCY PAPI (8 box), Taxiway (11), Apron (13) & MH-1/MH-2',
+    id: '20_KABEL_PAPI_TWY_RTIL',
+    code: '20_PAPI_TWY_RTIL',
+    label: 'PAPI, TWY & RTIL',
+    description: 'FL2XCY PAPI 03/21 (8 box), Taxiway (11), Apron (13), RTIL & MH-1/MH-2',
     stroke: '#3b82f6',
     dashed: false,
   },
@@ -84,32 +89,46 @@ const CABLE_LAYERS: CableLayerMeta[] = [
 
 const CABLE_META_MAP = new Map(CABLE_LAYERS.map((l) => [l.id, l]));
 
-const BUILDING_INFO: Record<string, { name: string; dim: string; note: string }> = {
-  B1: { name: 'Gedung Terminal Penumpang', dim: '~34 × 30 m', note: 'Beban utama LV Feeder dari Powerhouse (B5a)' },
-  B2: { name: 'Gedung PKP-PK', dim: '~32 × 22 m', note: 'Fasilitas pemadam kebakaran bandara + area Rumah Pompa' },
-  RP: { name: 'Rumah Pompa', dim: '4 × 4 m', note: 'Berada di dalam area Gedung PKP-PK (B2)' },
-  B3: { name: 'Gedung Kantor Administrasi', dim: '~21 × 21 m', note: 'Kantor operasional bandara, suplai LV Feeder' },
-  ROB: { name: 'ROB Tower (Menara)', dim: '4 × 4 m', note: 'Menara kontrol / komunikasi (~10 m belakang B3)' },
-  B4: { name: 'PV Array PLTS (6×36 = 216 Modul)', dim: '18+18, 2-2-2, Timur', note: 'Array panel surya utama menghadap Timur menuju Rumah PLTS (B5b)' },
-  B5a: { name: 'Powerhouse / PH (80%)', dim: '~15 × 21 m', note: 'Pusat MDP, COS 1/2, CCR AGL, & distribusi seluruh sisi udara/darat' },
-  B5b: { name: 'Rumah PLTS (20%)', dim: '~15 × 5 m', note: 'Inverter Hybrid Deye SUN-20K 3-Fasa + Bank Baterai Lithium 200Ah' },
-  R1: { name: 'Rumah Dinas Tipe 36 (Unit 1)', dim: '6 × 6 m', note: 'Suplai kabel distribusi 16_CABLE_HOUSING_PJU' },
-  R2: { name: 'Rumah Dinas Tipe 36 (Unit 2)', dim: '6 × 6 m', note: 'Suplai kabel distribusi 16_CABLE_HOUSING_PJU' },
-  R3: { name: 'Rumah Dinas Tipe 57 (Unit 3)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_CABLE_HOUSING_PJU' },
-  R4: { name: 'Rumah Dinas Tipe 57 (Unit 4)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_CABLE_HOUSING_PJU' },
-  R5: { name: 'Rumah Dinas Tipe 57 (Unit 5)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_CABLE_HOUSING_PJU' },
-  R6: { name: 'Rumah Dinas Tipe 57 (Unit 6)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_CABLE_HOUSING_PJU' },
-  R7: { name: 'Rumah Dinas Tipe 57 (Unit 7)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_CABLE_HOUSING_PJU' },
-  B8: { name: 'Pos Jaga (Gerbang Masuk)', dim: '4 × 4 m', note: 'Ujung jalur distribusi Perumahan & PJU' },
-  'MH-1': { name: 'Manhole / JB AGL 1 (Barat)', dim: 'Junction Box AGL', note: 'Titik percabangan jalur FL2XCY Circuit 1, TWY & PAPI sisi Barat' },
-  'MH-2': { name: 'Manhole / JB AGL 2 (Timur)', dim: 'Junction Box AGL', note: 'Titik percabangan jalur FL2XCY Circuit 2, Floodlight & Apron Timur' },
-  'PJU-1': { name: 'Tiang PJU-1', dim: 'Penerangan Jalan', note: 'Jalur 16_CABLE_HOUSING_PJU area perumahan' },
-  'PJU-2': { name: 'Tiang PJU-2', dim: 'Penerangan Jalan', note: 'Jalur 16_CABLE_HOUSING_PJU akses Powerhouse' },
-  'PJU-3': { name: 'Tiang PJU-3', dim: 'Penerangan Jalan', note: 'Jalur 16_CABLE_HOUSING_PJU sisi kantor/ROB' },
-  'PJU-4': { name: 'Tiang PJU-4', dim: 'Penerangan Jalan', note: 'Jalur 16_CABLE_HOUSING_PJU sisi barat kantor' },
+const AIRSIDE_CALLOUT_INFO: Record<string, { name: string; dim: string; note: string }> = {
+  '1': { name: 'PAPI 03 (4 Box)', dim: 'Sisi Udara • RWY 03', note: 'Precision Approach Path Indicator ujung Runway 03 (4 unit box lampu)' },
+  '2': { name: 'Runway Edge Lights (REL C1 & C2)', dim: '50 Unit • Sirkuit Ganjil/Genap', note: 'Lampu tepi landasan pacu dual-circuit FL2XCY (C1: 26 unit, C2: 24 unit)' },
+  '3': { name: 'Power House / Panel CCR AGL (B5a)', dim: '~15 × 21 m', note: 'Pusat MDP, COS 1/2, CCR AGL & distribusi seluruh sisi udara/darat' },
+  '4,5,6': { name: 'Threshold, End & RTIL', dim: '20 THR • 12 END • 4 RTIL', note: 'Runway Threshold Lights (hijau), Runway End Lights (merah) & RTIL' },
+  '7': { name: 'Taxiway Edge Lights', dim: '11 Unit • Biru', note: 'Lampu tepi jalur taxiway penghubung runway menuju apron' },
+  '8': { name: 'Apron Edge Lights', dim: '13 Unit • Biru', note: 'Lampu batas area parkir pesawat (apron)' },
+  '9': { name: 'Apron Floodlight @15m', dim: '4 Unit (FL1–FL4)', note: 'Lampu sorot penerangan area apron dari jalur 17_KABEL_FLOODLIGHT' },
+  '10': { name: 'Manhole / JB AGL (MH-1 & MH-2)', dim: 'Junction Box AGL', note: 'Titik percabangan jalur FL2XCY Circuit 1/2, TWY, PAPI & Apron' },
+  '11': { name: 'PAPI 21 (4 Box)', dim: 'Sisi Udara • RWY 21', note: 'Precision Approach Path Indicator ujung Runway 21 (4 unit box lampu)' },
+  '12': { name: 'Rumah PLTS & PV Array 20 kWp', dim: 'B5b + B4 (216 Modul)', note: 'Inverter Hybrid Deye SUN-20K 3-Fasa, Bank Baterai Lithium & Array PV' },
 };
 
-type ViewPreset = 'east' | 'full';
+const LANDSIDE_CALLOUT_INFO: Record<string, { name: string; dim: string; note: string }> = {
+  '1 (B1)': { name: 'Gedung Terminal Penumpang', dim: '~34 × 30 m', note: 'Beban utama LV Feeder dari Powerhouse (B5a)' },
+  '2 (B2)': { name: 'Gedung PKP-PK', dim: '~32 × 22 m', note: 'Fasilitas pemadam kebakaran bandara + area Rumah Pompa' },
+  '3 (RP)': { name: 'Rumah Pompa', dim: '4 × 4 m', note: 'Berada di dalam area Gedung PKP-PK (B2)' },
+  '4 (B3)': { name: 'Gedung Kantor Administrasi', dim: '~21 × 21 m', note: 'Kantor operasional bandara, suplai LV Feeder' },
+  '5 (ROB)': { name: 'ROB Tower (Menara)', dim: '4 × 4 m', note: 'Menara kontrol / komunikasi (~10 m belakang B3)' },
+  '6 (B5a)': { name: 'Powerhouse / PH (80%)', dim: '~15 × 21 m', note: 'Pusat MDP, COS 1/2, CCR AGL & distribusi seluruh sisi udara/darat' },
+  '7 (B5b)': { name: 'Rumah PLTS (20%)', dim: '~15 × 5 m', note: 'Inverter Hybrid Deye SUN-20K 3-Fasa + Bank Baterai Lithium 200Ah' },
+  '8 (PV B4 - 216 MODUL)': { name: 'PV Array PLTS (6×36 = 216 Modul)', dim: '18+18, 2-2-2, Timur', note: 'Array panel surya utama menghadap Timur menuju Rumah PLTS (B5b)' },
+  '9': { name: 'Rumah Dinas Tipe 36 (R1–R2)', dim: '2 Unit • 6 × 6 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  '10': { name: 'Rumah Dinas Tipe 57 (R3–R7)', dim: '5 Unit • 6 × 9.5 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  R1: { name: 'Rumah Dinas Tipe 36 (Unit 1)', dim: '6 × 6 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  R2: { name: 'Rumah Dinas Tipe 36 (Unit 2)', dim: '6 × 6 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  R3: { name: 'Rumah Dinas Tipe 57 (Unit 3)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  R4: { name: 'Rumah Dinas Tipe 57 (Unit 4)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  R5: { name: 'Rumah Dinas Tipe 57 (Unit 5)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  R6: { name: 'Rumah Dinas Tipe 57 (Unit 6)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  R7: { name: 'Rumah Dinas Tipe 57 (Unit 7)', dim: '6 × 9.5 m', note: 'Suplai kabel distribusi 16_KABEL_HOUSING_PJU' },
+  '11 (B8)': { name: 'Pos Jaga (Gerbang Masuk)', dim: '4 × 4 m', note: 'Ujung jalur distribusi Perumahan & PJU' },
+  '12 (PJU-1)': { name: 'Tiang PJU-1', dim: 'Penerangan Jalan', note: 'Jalur 16_KABEL_HOUSING_PJU area perumahan' },
+  '12 (PJU-2)': { name: 'Tiang PJU-2', dim: 'Penerangan Jalan', note: 'Jalur 16_KABEL_HOUSING_PJU akses Powerhouse' },
+  '12 (PJU-3)': { name: 'Tiang PJU-3', dim: 'Penerangan Jalan', note: 'Jalur 16_KABEL_HOUSING_PJU sisi kantor/ROB' },
+  '12 (PJU-4)': { name: 'Tiang PJU-4', dim: 'Penerangan Jalan', note: 'Jalur 16_KABEL_HOUSING_PJU sisi barat kantor' },
+  '13 (FL1-4)': { name: 'Apron Floodlight (FL1–FL4)', dim: '4 Unit @15m', note: 'Penerangan apron dari jalur 17_KABEL_FLOODLIGHT' },
+  '14 (MH-1)': { name: 'Manhole / JB AGL 1 (Barat)', dim: 'Junction Box AGL', note: 'Titik percabangan jalur FL2XCY Circuit 1, TWY & PAPI sisi Barat' },
+  '14 (MH-2)': { name: 'Manhole / JB AGL 2 (Timur)', dim: 'Junction Box AGL', note: 'Titik percabangan jalur FL2XCY Circuit 2, Floodlight & Apron Timur' },
+};
 
 interface ViewBox {
   x: number;
@@ -117,20 +136,6 @@ interface ViewBox {
   w: number;
   h: number;
 }
-
-const FULL_VB: ViewBox = {
-  x: -35,
-  y: -25,
-  w: AIRPORT_DXF_DATA.bounds.width + 70,
-  h: AIRPORT_DXF_DATA.bounds.height + 50,
-};
-
-const EAST_VB: ViewBox = {
-  x: 1445,
-  y: 120,
-  w: 360,
-  h: 405,
-};
 
 function ptsToPath(pts: [number, number][], closed: boolean): string {
   if (pts.length === 0) return '';
@@ -143,8 +148,9 @@ function ptsToPath(pts: [number, number][], closed: boolean): string {
 }
 
 export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, liveOverlay }) => {
-  const [preset, setPreset] = useState<ViewPreset>('east');
-  const [vb, setVb] = useState<ViewBox>(EAST_VB);
+  // Default terbuka di Sisi Udara (Airside) pas di tengah tanpa scroll
+  const [sheetId, setSheetId] = useState<DxfSheetId>('airside');
+  const [vb, setVb] = useState<ViewBox>(AIRPORT_DXF_SHEETS.airside.defaultViewBox);
   const [activeLayers, setActiveLayers] = useState<string[]>([]);
   const [showAgl, setShowAgl] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
@@ -159,6 +165,9 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     color: string;
   } | null>(null);
 
+  const sheet = AIRPORT_DXF_SHEETS[sheetId];
+  const defaultVb = sheet.defaultViewBox;
+
   const svgRef = useRef<SVGSVGElement | null>(null);
   const panRef = useRef<{
     startClientX: number;
@@ -167,14 +176,20 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
   } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
 
-  const applyPreset = (next: ViewPreset) => {
-    setPreset(next);
-    setVb(next === 'east' ? EAST_VB : FULL_VB);
+  const switchSheet = (next: DxfSheetId) => {
+    setSheetId(next);
+    setVb(AIRPORT_DXF_SHEETS[next].defaultViewBox);
+    setSelectedInfo(null);
+    setCursorMeters(null);
+  };
+
+  const resetView = () => {
+    setVb(defaultVb);
   };
 
   const toggleLayer = (layerId: string) => {
     setActiveLayers((prev) =>
-      prev.includes(layerId) ? prev.filter((id) => id !== layerId) : [...prev, layerId]
+      prev.includes(layerId) ? prev.filter((id) => id !== layerId) : [...prev, layerId],
     );
   };
 
@@ -183,13 +198,14 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
   // Adaptive stroke & font scale based on current viewBox width (in meters)
   const unitScale = useMemo(() => {
-    // At East Zone (w ≈ 360m), unit ≈ 1; at Full Airport (w ≈ 1946m), unit ≈ 5.4
-    return Math.max(0.25, vb.w / 360);
+    return Math.max(0.18, vb.w / 360);
   }, [vb.w]);
 
   const zoomAt = (factor: number, cx?: number, cy?: number) => {
     setVb((prev) => {
-      const nextW = Math.max(70, Math.min(FULL_VB.w * 1.15, prev.w * factor));
+      const minW = sheetId === 'landside' ? 35 : 90;
+      const maxW = defaultVb.w * 1.4;
+      const nextW = Math.max(minW, Math.min(maxW, prev.w * factor));
       const nextH = (nextW / prev.w) * prev.h;
       const focusX = cx ?? prev.x + prev.w / 2;
       const focusY = cy ?? prev.y + prev.h / 2;
@@ -209,8 +225,14 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const x = vb.x + ((clientX - rect.left) / rect.width) * vb.w;
-    const y = vb.y + ((clientY - rect.top) / rect.height) * vb.h;
+    // Account for preserveAspectRatio="xMidYMid meet" letterboxing
+    const scale = Math.min(rect.width / vb.w, rect.height / vb.h);
+    const renderedW = vb.w * scale;
+    const renderedH = vb.h * scale;
+    const offsetX = (rect.width - renderedW) / 2;
+    const offsetY = (rect.height - renderedH) / 2;
+    const x = vb.x + (clientX - rect.left - offsetX) / scale;
+    const y = vb.y + (clientY - rect.top - offsetY) / scale;
     return { x, y };
   };
 
@@ -230,7 +252,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     if (svg) {
       const pt = clientToSvg(e.clientX, e.clientY);
       if (pt) {
-        const realY = AIRPORT_DXF_DATA.bounds.maxY - pt.y;
+        const realY = sheet.bounds.maxY - pt.y;
         setCursorMeters({ x: pt.x, y: realY });
       }
     }
@@ -238,10 +260,9 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     if (!panRef.current || !svg) return;
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const dxPx = e.clientX - panRef.current.startClientX;
-    const dyPx = e.clientY - panRef.current.startClientY;
-    const dx = (dxPx / rect.width) * panRef.current.origVb.w;
-    const dy = (dyPx / rect.height) * panRef.current.origVb.h;
+    const scale = Math.min(rect.width / panRef.current.origVb.w, rect.height / panRef.current.origVb.h);
+    const dx = (e.clientX - panRef.current.startClientX) / scale;
+    const dy = (e.clientY - panRef.current.startClientY) / scale;
     setVb({
       ...panRef.current.origVb,
       x: panRef.current.origVb.x - dx,
@@ -262,24 +283,42 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     zoomAt(factor, pt?.x, pt?.y);
   };
 
-  // Group polylines into infrastructure vs cables for crisp layering
-  const { infraPolys, cablePolys } = useMemo(() => {
+  // Group polylines into infrastructure, cables, AGL vector shapes, and callout leaders
+  const { infraPolys, cablePolys, aglPolys, calloutPolys } = useMemo(() => {
     const infra: DxfPolyline[] = [];
     const cables: DxfPolyline[] = [];
-    for (const pl of AIRPORT_DXF_DATA.polylines) {
+    const agl: DxfPolyline[] = [];
+    const callouts: DxfPolyline[] = [];
+    for (const pl of sheet.polylines) {
       if (CABLE_META_MAP.has(pl.layer)) {
         cables.push(pl);
+      } else if (pl.layer === '13_AGL_TWY_APRON' || pl.layer === '14_AGL_PAPI_FLOOD') {
+        agl.push(pl);
+      } else if (pl.layer === '00_CALLOUT_NOMOR') {
+        callouts.push(pl);
       } else {
         infra.push(pl);
       }
     }
-    return { infraPolys: infra, cablePolys: cables };
-  }, []);
+    return { infraPolys: infra, cablePolys: cables, aglPolys: agl, calloutPolys: callouts };
+  }, [sheet]);
+
+  const { aglCircles, calloutCircles } = useMemo(() => {
+    const agl = [];
+    const callouts = [];
+    for (const c of sheet.circles) {
+      if (c.layer === '00_CALLOUT_NOMOR') callouts.push(c);
+      else agl.push(c);
+    }
+    return { aglCircles: agl, calloutCircles: callouts };
+  }, [sheet]);
+
+  const aglTotalCount = aglCircles.length + aglPolys.length;
 
   // Dynamic scale bar length (meters)
   const scaleBarMeters = useMemo(() => {
     const approx = vb.w * 0.14;
-    const steps = [10, 20, 50, 100, 200, 400];
+    const steps = [5, 10, 20, 50, 100, 200, 400];
     return steps.find((s) => s >= approx) ?? 400;
   }, [vb.w]);
 
@@ -287,22 +326,25 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
     e.stopPropagation();
     const meta = CABLE_META_MAP.get(pl.layer);
     if (!meta) return;
-    const totalM = AIRPORT_DXF_DATA.cableLengthsM[pl.layer] ?? pl.lengthM;
+    const totalM = sheet.cableLengthsM[pl.layer] ?? pl.lengthM;
     setSelectedInfo({
       title: meta.label,
       badge: meta.code,
       detail: meta.description,
-      extra: `Segmen ini: ${pl.lengthM.toLocaleString('id-ID')} m • Total layer: ${totalM.toLocaleString('id-ID')} m`,
+      extra: `Segmen ini: ${pl.lengthM.toLocaleString('id-ID')} m • Total (${sheetId === 'airside' ? 'Sisi Udara' : 'Sisi Darat'}): ${totalM.toLocaleString('id-ID')} m`,
       color: meta.stroke,
     });
   };
 
-  const handleSelectBuilding = (code: string, e: React.MouseEvent) => {
+  const handleSelectCallout = (text: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const info = BUILDING_INFO[code];
+    const info =
+      sheetId === 'airside'
+        ? AIRSIDE_CALLOUT_INFO[text]
+        : LANDSIDE_CALLOUT_INFO[text];
     if (!info) return;
     setSelectedInfo({
-      title: `${code} — ${info.name}`,
+      title: `${text} — ${info.name}`,
       badge: info.dim,
       detail: info.note,
       color: 'var(--c-primary)',
@@ -311,7 +353,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
 
   return (
     <div className="flex flex-col">
-      {/* DXF Top Toolbar: View Presets, Zoom Controls & Visibility Toggles */}
+      {/* DXF Top Toolbar: Sisi Udara / Sisi Darat Tabs, Zoom Controls & Visibility Toggles */}
       <div
         className="px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2.5"
         style={{
@@ -319,44 +361,44 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           borderColor: 'var(--border-hairline)',
         }}
       >
-        {/* View Presets */}
+        {/* 2 Sheet Tabs: Sisi Udara (Left DXF) & Sisi Darat (Right DXF) */}
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             className="text-[10.5px] font-bold uppercase tracking-wider mr-1 inline-flex items-center gap-1"
             style={{ color: 'var(--text-muted)' }}
           >
             <Compass className="h-3.5 w-3.5" />
-            Tampilan DXF 1:1:
+            Lembar DXF:
           </span>
           <button
             type="button"
-            onClick={() => applyPreset('east')}
+            onClick={() => switchSheet('airside')}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors"
             style={{
-              backgroundColor: preset === 'east' ? 'var(--c-primary)' : 'var(--bg-surface)',
-              borderColor: preset === 'east' ? 'var(--c-primary)' : 'var(--border-hairline)',
-              color: preset === 'east' ? '#ffffff' : 'var(--text-secondary)',
+              backgroundColor: sheetId === 'airside' ? 'var(--c-primary)' : 'var(--bg-surface)',
+              borderColor: sheetId === 'airside' ? 'var(--c-primary)' : 'var(--border-hairline)',
+              color: sheetId === 'airside' ? '#ffffff' : 'var(--text-secondary)',
             }}
           >
-            <MapPin className="h-3 w-3" />
-            Detail Zona Timur (1:1750)
+            <Plane className="h-3 w-3" />
+            Sisi Udara (1:6500)
           </button>
           <button
             type="button"
-            onClick={() => applyPreset('full')}
+            onClick={() => switchSheet('landside')}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors"
             style={{
-              backgroundColor: preset === 'full' ? 'var(--c-primary)' : 'var(--bg-surface)',
-              borderColor: preset === 'full' ? 'var(--c-primary)' : 'var(--border-hairline)',
-              color: preset === 'full' ? '#ffffff' : 'var(--text-secondary)',
+              backgroundColor: sheetId === 'landside' ? 'var(--c-primary)' : 'var(--bg-surface)',
+              borderColor: sheetId === 'landside' ? 'var(--c-primary)' : 'var(--border-hairline)',
+              color: sheetId === 'landside' ? '#ffffff' : 'var(--text-secondary)',
             }}
           >
-            <Maximize2 className="h-3 w-3" />
-            Peta Keseluruhan RWY 03/21 (1:6500)
+            <Building2 className="h-3 w-3" />
+            Sisi Darat (1:1500)
           </button>
         </div>
 
-        {/* Layer Visibility & Zoom */}
+        {/* Layer Visibility, Zoom & Downloads */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -369,7 +411,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
             }}
           >
             {showAgl ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-            AGL (122)
+            AGL ({aglTotalCount})
           </button>
           <button
             type="button"
@@ -442,6 +484,20 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
+          <button
+            type="button"
+            onClick={resetView}
+            className="p-1.5 rounded-lg border cursor-pointer ui-hover-surface"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--text-secondary)',
+            }}
+            aria-label="Pas di tengah"
+            title="Reset posisi pas di tengah"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
 
           <div
             className="h-4 w-px mx-0.5 hidden sm:block"
@@ -508,7 +564,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
         </button>
         {CABLE_LAYERS.map((layer) => {
           const isOn = activeLayers.includes(layer.id);
-          const meters = AIRPORT_DXF_DATA.cableLengthsM[layer.id] ?? 0;
+          const meters = sheet.cableLengthsM[layer.id] ?? 0;
           return (
             <button
               key={layer.id}
@@ -517,7 +573,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
               title={`${layer.code} — ${layer.description} (${meters.toLocaleString('id-ID')} m)`}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition-colors ui-hover-surface"
               style={{
-                backgroundColor: isOn ? 'var(--bg-surface)' : 'var(--bg-surface)',
+                backgroundColor: 'var(--bg-surface)',
                 borderColor: isOn ? layer.stroke : 'var(--border-hairline)',
                 boxShadow: isOn ? `0 0 0 1px ${layer.stroke}` : undefined,
                 color: isOn ? 'var(--text-primary)' : 'var(--text-secondary)',
@@ -526,7 +582,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
               <span
                 className="inline-block w-3.5 h-0"
                 style={{
-                  borderTopWidth: '2.5px',
+                  borderTopWidth: '2px',
                   borderTopStyle: layer.dashed ? 'dashed' : 'solid',
                   borderTopColor: layer.stroke,
                 }}
@@ -540,11 +596,11 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
         })}
       </div>
 
-      {/* Interactive 1:1 Vector DXF Viewport */}
+      {/* Interactive 1:1 Vector DXF Viewport — Centered Fit Without Scrollbars */}
       <div
         className="relative w-full overflow-hidden"
         style={{
-          height: 'min(72vh, 660px)',
+          height: 'min(70vh, 640px)',
           minHeight: '420px',
           backgroundColor: 'var(--bg-canvas)',
         }}
@@ -553,7 +609,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           ref={svgRef}
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
           preserveAspectRatio="xMidYMid meet"
-          className={`w-full h-full select-none touch-none ${
+          className={`w-full h-full block select-none touch-none ${
             isPanning ? 'cursor-grabbing' : 'cursor-grab'
           }`}
           onPointerDown={handlePointerDown}
@@ -565,36 +621,36 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
         >
           {/* Layer 1: Infrastructure (Coastline, Perimeter, Access, Runway, Taxiway, Apron, Buildings) */}
           {infraPolys.map((pl, idx) => {
-            if ((pl.layer === '08_COASTLINE' || pl.layer === '07_ZONE_BOUNDARY') && !showPerimeter) {
+            if ((pl.layer === '08_GARIS_PANTAI' || pl.layer === '07_PAGAR_PERIMETER') && !showPerimeter) {
               return null;
             }
             const d = ptsToPath(pl.pts, pl.closed);
             if (!d) return null;
 
-            if (pl.layer === '08_COASTLINE') {
+            if (pl.layer === '08_GARIS_PANTAI') {
               return (
                 <path
                   key={`inf-${idx}`}
                   d={d}
                   fill="none"
                   stroke="#06b6d4"
-                  strokeOpacity={0.45}
-                  strokeWidth={1.1 * unitScale}
-                  strokeDasharray={`${5 * unitScale} ${3 * unitScale}`}
+                  strokeOpacity={0.42}
+                  strokeWidth={0.85 * unitScale}
+                  strokeDasharray={`${4.5 * unitScale} ${3 * unitScale}`}
                 />
               );
             }
 
-            if (pl.layer === '07_ZONE_BOUNDARY') {
+            if (pl.layer === '07_PAGAR_PERIMETER') {
               return (
                 <path
                   key={`inf-${idx}`}
                   d={d}
                   fill="none"
                   stroke="#b91c1c"
-                  strokeOpacity={0.55}
-                  strokeWidth={1.1 * unitScale}
-                  strokeDasharray={`${4 * unitScale} ${3 * unitScale}`}
+                  strokeOpacity={0.5}
+                  strokeWidth={0.85 * unitScale}
+                  strokeDasharray={`${3.8 * unitScale} ${2.8 * unitScale}`}
                 />
               );
             }
@@ -605,22 +661,24 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill={isMainSurface ? 'color-mix(in srgb, var(--text-primary) 22%, var(--bg-surface))' : 'none'}
+                  fill={isMainSurface ? 'color-mix(in srgb, var(--text-primary) 20%, var(--bg-surface))' : 'none'}
                   stroke={isMainSurface ? 'var(--text-secondary)' : 'var(--text-muted)'}
-                  strokeOpacity={isMainSurface ? 0.75 : 0.45}
-                  strokeWidth={(isMainSurface ? 1.2 : 0.7) * unitScale}
+                  strokeOpacity={isMainSurface ? 0.72 : 0.45}
+                  strokeWidth={(isMainSurface ? 0.95 : 0.55) * unitScale}
                 />
               );
             }
 
             if (pl.layer === '02_TAXIWAY' || pl.layer === '03_APRON') {
+              const isMainPad = pl.closed && pl.lengthM > 150;
               return (
                 <path
                   key={`inf-${idx}`}
                   d={d}
-                  fill="color-mix(in srgb, var(--text-primary) 13%, var(--bg-surface))"
+                  fill={isMainPad ? 'color-mix(in srgb, var(--text-primary) 12%, var(--bg-surface))' : 'none'}
                   stroke="var(--border-strong)"
-                  strokeWidth={0.9 * unitScale}
+                  strokeOpacity={isMainPad ? 0.85 : 0.48}
+                  strokeWidth={(isMainPad ? 0.75 : 0.45) * unitScale}
                 />
               );
             }
@@ -632,37 +690,36 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   d={d}
                   fill={pl.closed ? 'color-mix(in srgb, var(--bg-subtle) 65%, transparent)' : 'none'}
                   stroke="var(--border-strong)"
-                  strokeOpacity={0.65}
-                  strokeWidth={0.7 * unitScale}
+                  strokeOpacity={0.6}
+                  strokeWidth={0.6 * unitScale}
                 />
               );
             }
 
             if (pl.layer === '06_BUILDINGS_LANDSIDE') {
-              // Color-code PV Array rows (B4: x > 1612 & y > 430 in flipped SVG coords) vs buildings
-              const minX = Math.min(...pl.pts.map((p) => p[0]));
-              const maxY = Math.max(...pl.pts.map((p) => p[1]));
-              const isPvArray = minX > 1612 && maxY > 435;
-              const isPowerhouse = minX > 1585 && minX < 1615 && maxY > 435 && maxY < 478;
+              // Identify 12 PV Array sub-strings (perimeter ~39.6m) & PV Array enclosure (~130.8m) vs Powerhouse (~71.8m / ~40.4m)
+              const isPvRow = pl.closed && pl.lengthM >= 38 && pl.lengthM <= 40.2;
+              const isPvFrame = pl.closed && pl.lengthM >= 129 && pl.lengthM <= 133;
+              const isPowerhouse = pl.closed && ((pl.lengthM >= 70 && pl.lengthM <= 74) || (pl.lengthM >= 40.2 && pl.lengthM <= 42));
               return (
                 <path
                   key={`inf-${idx}`}
                   d={d}
                   fill={
-                    isPvArray
-                      ? 'color-mix(in srgb, var(--c-primary) 34%, var(--bg-surface))'
+                    isPvRow || isPvFrame
+                      ? 'color-mix(in srgb, var(--c-primary) 30%, var(--bg-surface))'
                       : isPowerhouse
                         ? 'color-mix(in srgb, var(--c-success) 26%, var(--bg-surface))'
-                        : 'color-mix(in srgb, var(--c-primary-bg) 55%, var(--bg-surface))'
+                        : 'color-mix(in srgb, var(--c-primary-bg) 52%, var(--bg-surface))'
                   }
                   stroke={
-                    isPvArray
+                    isPvRow || isPvFrame
                       ? 'var(--c-primary)'
                       : isPowerhouse
                         ? 'var(--c-success)'
                         : 'var(--border-strong)'
                   }
-                  strokeWidth={0.9 * unitScale}
+                  strokeWidth={0.75 * unitScale}
                 />
               );
             }
@@ -673,28 +730,28 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 d={d}
                 fill="none"
                 stroke="var(--border-strong)"
-                strokeWidth={0.7 * unitScale}
+                strokeWidth={0.6 * unitScale}
               />
             );
           })}
 
-          {/* Layer 2: 6 DXF Electrical Cable Layers (Exact 1:1 Routes) */}
+          {/* Layer 2: 6 DXF Electrical Cable Layers (Thinner, Crisp Vector Routes) */}
           {cablePolys.map((pl, idx) => {
             const meta = CABLE_META_MAP.get(pl.layer);
             if (!meta) return null;
             const d = ptsToPath(pl.pts, pl.closed);
             const on = isCableActive(pl.layer);
-            const sw = (on ? 1.85 : 1.0) * unitScale;
+            const sw = (on ? 0.95 : 0.55) * unitScale;
 
             return (
               <g
                 key={`cab-${idx}`}
-                opacity={on ? 0.96 : 0.12}
+                opacity={on ? 0.95 : 0.12}
                 className="cursor-pointer"
                 onClick={(e) => handleSelectCable(pl, e)}
               >
                 {/* Wide transparent hit target for easy clicking */}
-                <path d={d} fill="none" stroke="transparent" strokeWidth={8 * unitScale} />
+                <path d={d} fill="none" stroke="transparent" strokeWidth={6.5 * unitScale} />
                 {/* Base cable line */}
                 <path
                   d={d}
@@ -703,7 +760,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                   strokeWidth={sw}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeDasharray={meta.dashed ? `${4.5 * unitScale} ${3 * unitScale}` : undefined}
+                  strokeDasharray={meta.dashed ? `${3.8 * unitScale} ${2.6 * unitScale}` : undefined}
                   strokeOpacity={animateCables && on ? 0.42 : 0.92}
                 />
                 {/* Animated flow overlay */}
@@ -715,7 +772,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                     strokeWidth={sw}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    strokeDasharray={`${5 * unitScale} ${7 * unitScale}`}
+                    strokeDasharray={`${4 * unitScale} ${6.5 * unitScale}`}
                     className="flow-forward"
                   />
                 )}
@@ -723,22 +780,55 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
             );
           })}
 
-          {/* Layer 3: Exact AGL Lamps & PJU Circles (130 units) */}
+          {/* Layer 3a: AGL Vector Shapes (PAPI Boxes, Floodlight Symbols, Landside TWY/Apron Fixtures) */}
           {showAgl &&
-            AIRPORT_DXF_DATA.circles.map((c, idx) => {
+            aglPolys.map((pl, idx) => {
+              const d = ptsToPath(pl.pts, pl.closed);
+              if (!d) return null;
+              let stroke = '#3b82f6';
+              let fill = 'none';
+              let cableLayer = '20_KABEL_PAPI_TWY_RTIL';
+
+              if (pl.layer === '14_AGL_PAPI_FLOOD') {
+                if (pl.color === '1') {
+                  stroke = '#ef4444';
+                  fill = 'rgba(239, 68, 68, 0.35)';
+                  cableLayer = '20_KABEL_PAPI_TWY_RTIL';
+                } else {
+                  stroke = '#06b6d4';
+                  fill = 'rgba(6, 182, 212, 0.25)';
+                  cableLayer = '17_KABEL_FLOODLIGHT';
+                }
+              }
+
+              const on = isCableActive(cableLayer);
+              return (
+                <path
+                  key={`agl-p-${idx}`}
+                  d={d}
+                  fill={pl.closed ? fill : 'none'}
+                  stroke={stroke}
+                  strokeWidth={0.7 * unitScale}
+                  opacity={on ? 0.95 : 0.14}
+                />
+              );
+            })}
+
+          {/* Layer 3b: Exact AGL Lamps & PJU Circles */}
+          {showAgl &&
+            aglCircles.map((c, idx) => {
               let fill = '#3b82f6';
               let stroke = 'var(--bg-surface)';
-              let cableLayer = '20_CABLE_FL2XCY_PAPI_TWY';
-              let isSquare = false;
+              let cableLayer = '20_KABEL_PAPI_TWY_RTIL';
 
               if (c.layer === '10_AGL_RWY_C1') {
                 fill = '#f59e0b';
-                cableLayer = '18_CABLE_FL2XCY_C1';
+                cableLayer = '18_KABEL_RUNWAY_C1';
               } else if (c.layer === '11_AGL_RWY_C2') {
                 fill = '#a855f7';
-                cableLayer = '19_CABLE_FL2XCY_C2';
+                cableLayer = '19_KABEL_RUNWAY_C2';
               } else if (c.layer === '12_AGL_THR_END_RTIL') {
-                cableLayer = '18_CABLE_FL2XCY_C1';
+                cableLayer = '18_KABEL_RUNWAY_C1';
                 if (c.color === '3') fill = '#10b981'; // Threshold green
                 else if (c.color === '1') fill = '#ef4444'; // End light red
                 else if (c.color === '7') {
@@ -749,91 +839,108 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
                 }
               } else if (c.layer === '13_AGL_TWY_APRON') {
                 fill = '#3b82f6';
-                cableLayer = '20_CABLE_FL2XCY_PAPI_TWY';
-              } else if (c.layer === '14_AGL_PAPI_FLOOD') {
-                if (c.color === '1') {
-                  fill = '#ef4444';
-                  isSquare = true;
-                  cableLayer = '20_CABLE_FL2XCY_PAPI_TWY';
-                } else {
-                  fill = '#06b6d4';
-                  cableLayer = '17_CABLE_FLOODLIGHT';
-                }
-              } else if (c.layer === '16_CABLE_HOUSING_PJU') {
+                cableLayer = '20_KABEL_PAPI_TWY_RTIL';
+              } else if (c.layer === '16_KABEL_HOUSING_PJU') {
                 fill = '#10b981';
-                cableLayer = '16_CABLE_HOUSING_PJU';
+                cableLayer = '16_KABEL_HOUSING_PJU';
               }
 
               const on = isCableActive(cableLayer);
-              const r = Math.max(c.r, 1.35 * unitScale);
+              const r = Math.max(c.r, 1.05 * unitScale);
 
-              if (isSquare) {
-                return (
-                  <rect
-                    key={`agl-${idx}`}
-                    x={c.x - r}
-                    y={c.y - r}
-                    width={r * 2}
-                    height={r * 2}
-                    rx={0.3 * unitScale}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={0.35 * unitScale}
-                    opacity={on ? 0.95 : 0.14}
-                  />
-                );
-              }
               return (
                 <circle
-                  key={`agl-${idx}`}
+                  key={`agl-c-${idx}`}
                   cx={c.x}
                   cy={c.y}
                   r={r}
                   fill={fill}
                   stroke={stroke}
-                  strokeWidth={0.4 * unitScale}
+                  strokeWidth={0.32 * unitScale}
                   opacity={on ? 0.95 : 0.14}
                 />
               );
             })}
 
-          {/* Layer 4: DXF Text Labels (Interactive Building Codes, MH-1/2, PJU-1..4, RWY 03/21) */}
+          {/* Layer 4a: Callout Leader Lines & Badge Circles (Airside 00_CALLOUT_NOMOR) */}
           {showLabels &&
-            AIRPORT_DXF_DATA.texts.map((tx, idx) => {
+            calloutPolys.map((pl, idx) => {
+              const d = ptsToPath(pl.pts, pl.closed);
+              if (!d) return null;
+              return (
+                <path
+                  key={`call-l-${idx}`}
+                  d={d}
+                  fill="none"
+                  stroke="var(--text-muted)"
+                  strokeOpacity={0.65}
+                  strokeWidth={0.65 * unitScale}
+                />
+              );
+            })}
+          {showLabels &&
+            calloutCircles.map((c, idx) => {
+              const isBadge = c.r > 10;
+              return (
+                <circle
+                  key={`call-c-${idx}`}
+                  cx={c.x}
+                  cy={c.y}
+                  r={c.r}
+                  fill={isBadge ? 'var(--bg-surface-solid)' : 'var(--c-primary)'}
+                  stroke={isBadge ? 'var(--c-primary)' : 'none'}
+                  strokeWidth={isBadge ? 0.9 * unitScale : 0}
+                  opacity={0.95}
+                />
+              );
+            })}
+
+          {/* Layer 4b: DXF Text Labels & Interactive Callouts */}
+          {showLabels &&
+            sheet.texts.map((tx, idx) => {
               const isRunwayNum = tx.layer === '01_RUNWAY';
-              const isMh = tx.text.startsWith('MH-');
-              const isPju = tx.text.startsWith('PJU-');
-              const isKnown = Boolean(BUILDING_INFO[tx.text]);
-              // Hide tiny housing/PJU labels when zoomed all the way out to full runway
-              if (!isRunwayNum && vb.w > 1100 && (isPju || tx.text.startsWith('R') || tx.text === 'RP')) {
-                return null;
-              }
+              const isAirsideBadge = sheetId === 'airside' && tx.layer === '00_CALLOUT_NOMOR';
+              const isMh = tx.text.includes('MH-');
+              const isPju = tx.text.includes('PJU-');
+              const isKnown =
+                sheetId === 'airside'
+                  ? Boolean(AIRSIDE_CALLOUT_INFO[tx.text])
+                  : Boolean(LANDSIDE_CALLOUT_INFO[tx.text]);
+
               const fontSize = isRunwayNum
-                ? Math.max(9, tx.h * 0.95)
-                : Math.max(3.1, Math.min(tx.h * 1.15, 5.2) * Math.max(0.85, unitScale * 0.9));
+                ? Math.max(10, tx.h * 0.95)
+                : isAirsideBadge
+                  ? tx.text.length > 3
+                    ? tx.h * 0.72
+                    : tx.h * 0.92
+                  : Math.max(2.6, Math.min(tx.h * 1.1, 4.4) * Math.max(0.82, unitScale * 0.85));
+
+              const textY = isAirsideBadge ? tx.y - tx.h * 0.38 : tx.y;
 
               return (
                 <g
                   key={`txt-${idx}`}
                   className={isKnown ? 'cursor-pointer' : 'pointer-events-none'}
-                  onClick={(e) => isKnown && handleSelectBuilding(tx.text, e)}
+                  onClick={(e) => isKnown && handleSelectCallout(tx.text, e)}
                 >
                   <text
                     x={tx.x}
-                    y={tx.y}
+                    y={textY}
                     fontSize={fontSize}
-                    fontWeight={isRunwayNum ? 800 : 700}
+                    fontWeight={isRunwayNum || isAirsideBadge ? 800 : 700}
                     fill={
-                      isRunwayNum
-                        ? 'var(--text-primary)'
-                        : isMh
-                          ? '#2563eb'
-                          : isPju
-                            ? '#059669'
-                            : 'var(--text-primary)'
+                      isAirsideBadge
+                        ? 'var(--c-primary)'
+                        : isRunwayNum
+                          ? 'var(--text-primary)'
+                          : isMh
+                            ? '#2563eb'
+                            : isPju
+                              ? '#059669'
+                              : 'var(--text-primary)'
                     }
-                    stroke="var(--bg-canvas)"
-                    strokeWidth={fontSize * 0.28}
+                    stroke={isAirsideBadge ? 'none' : 'var(--bg-canvas)'}
+                    strokeWidth={isAirsideBadge ? 0 : fontSize * 0.28}
                     paintOrder="stroke"
                     textAnchor="middle"
                     dominantBaseline="central"
@@ -871,13 +978,11 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
           </div>
         )}
 
-        {/* Selected Cable / Building Info Popover */}
+        {/* Selected Cable / Callout Info Popover */}
         {selectedInfo && (
           <div
-            className="absolute top-3 right-3 max-w-xs rounded-xl border p-3 shadow-lg fade-enter"
+            className="glass-frosted absolute top-3 right-3 max-w-xs rounded-xl p-3 fade-enter"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-strong)',
               borderLeftWidth: '4px',
               borderLeftColor: selectedInfo.color,
             }}
@@ -955,7 +1060,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = ({ overview, li
             }}
           >
             <Info className="h-3 w-3 shrink-0" />
-            <span>Geser untuk pan • Ctrl+Scroll / +/- untuk zoom • Klik kabel atau kode bangunan</span>
+            <span>Geser untuk pan • Ctrl+Scroll / +/- untuk zoom • Klik kabel atau nomor fasilitas</span>
           </div>
         </div>
       </div>
