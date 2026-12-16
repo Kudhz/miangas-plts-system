@@ -908,17 +908,19 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = () => {
             })}
         </svg>
 
-        {/* Rotated Compass / Arah Mata Angin (Runway Lurus Horizontal, Utara Geser Sesuai Heading 030°/210°) */}
+        {/* Rotated Compass / Arah Mata Angin (mobile tucked in empty corner so it never overlaps the map) */}
         {!selectedInfo && (
           <div
-            className="absolute top-2 right-2 sm:top-3 sm:right-3 rounded-xl border p-1.5 sm:px-2.5 sm:py-2 shadow-sm pointer-events-none flex flex-col items-center gap-0.5"
+            className={`absolute ${
+              sheetId === 'airside' ? 'bottom-1.5 left-1.5' : 'bottom-1.5 right-1.5'
+            } sm:top-3 sm:right-3 sm:bottom-auto sm:left-auto rounded-lg sm:rounded-xl border p-1 sm:px-2.5 sm:py-2 shadow-sm pointer-events-none flex flex-col items-center gap-0.5`}
             style={{
               backgroundColor: 'color-mix(in srgb, var(--bg-surface) 90%, transparent)',
               borderColor: 'var(--border-hairline)',
             }}
             title={`Arah Utara (geser ${sheet.northAngleDeg}° terhadap RWY 03/21 horizontal)`}
           >
-            <svg viewBox="0 0 56 56" className="block w-8 h-8 sm:w-[52px] sm:h-[52px]">
+            <svg viewBox="0 0 56 56" className="block w-6 h-6 sm:w-[52px] sm:h-[52px]">
               {/* Outer compass ring */}
               <circle
                 cx="28"
@@ -953,7 +955,7 @@ export const AirportDxfViewer: React.FC<AirportDxfViewerProps> = () => {
                 </text>
               </g>
             </svg>
-            <span className="text-[9px] font-data font-semibold tracking-tight" style={{ color: 'var(--text-muted)' }}>
+            <span className="hidden sm:inline text-[9px] font-data font-semibold tracking-tight" style={{ color: 'var(--text-muted)' }}>
               RWY 03/21
             </span>
           </div>
