@@ -10,7 +10,7 @@ import {
   AreaChart,
   Area,
 } from 'recharts';
-import { Download, FileJson, Printer, Calendar, TrendingUp, Zap, Sun, Battery } from 'lucide-react';
+import { Download, FileJson, Printer, Calendar, TrendingUp, Zap, Sun, Battery, PlugZap } from 'lucide-react';
 import { api } from '../api';
 import { CustomSelect } from './CustomSelect';
 import type { EnergyReportResponse, IntradayResponse, ThemeMode } from '../types';
@@ -227,9 +227,9 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
         </div>
       )}
 
-      {/* 4 Summary Cards (Compact 2x2 on mobile, 4-col on desktop) */}
+      {/* 5 Summary Cards (Compact 2x2 on mobile, 5-col on desktop) */}
       {report && (
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-5">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-5">
           <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
@@ -271,6 +271,27 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
             </div>
             <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
               Periode terpilih
+            </div>
+          </div>
+
+          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
+                Pemakaian PLN
+              </span>
+              <div
+                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
+                style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}
+              >
+                <PlugZap className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              </div>
+            </div>
+            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
+              {report.totals.gridImportKwh.toLocaleString('id-ID')}{' '}
+              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
+            </div>
+            <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] font-data truncate" style={{ color: 'var(--text-muted)' }}>
+              Ekspor: {report.totals.gridExportKwh.toLocaleString('id-ID')} kWh
             </div>
           </div>
 
@@ -355,6 +376,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
                   />
                   <Bar dataKey="productionKwh" name="Produksi PV (kWh)" fill="#007aff" radius={[8, 8, 0, 0]} />
                   <Bar dataKey="consumptionKwh" name="Pemakaian (kWh)" fill="#38bdf8" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="gridImportKwh" name="Impor PLN (kWh)" fill="#FFAB00" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -427,13 +449,15 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
                 <th className="px-5 py-3.5 font-bold">Beban Puncak (W)</th>
                 <th className="px-5 py-3.5 font-bold">Charge (kWh)</th>
                 <th className="px-5 py-3.5 font-bold">Discharge (kWh)</th>
+                <th className="px-5 py-3.5 font-bold">Impor PLN (kWh)</th>
+                <th className="px-5 py-3.5 font-bold">Ekspor PLN (kWh)</th>
                 <th className="px-5 py-3.5 font-bold">Full Power (h)</th>
               </tr>
             </thead>
             <tbody className="divide-y font-data" style={{ borderColor: 'var(--border-hairline)' }}>
               {(report?.rows ?? []).length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center font-sans text-sm" style={{ color: 'var(--text-muted)' }}>
+                  <td colSpan={9} className="px-5 py-8 text-center font-sans text-sm" style={{ color: 'var(--text-muted)' }}>
                     {loading ? 'Memuat data...' : 'Tidak ada data pada periode yang dipilih.'}
                   </td>
                 </tr>
@@ -473,6 +497,12 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
                     </td>
                     <td className="px-5 py-3.5" style={{ color: 'var(--text-secondary)' }}>
                       {r.dischargeKwh.toFixed(2)}
+                    </td>
+                    <td className="px-5 py-3.5 font-bold" style={{ color: 'var(--c-warning)' }}>
+                      {r.gridImportKwh.toFixed(2)}
+                    </td>
+                    <td className="px-5 py-3.5" style={{ color: 'var(--text-muted)' }}>
+                      {r.gridExportKwh.toFixed(2)}
                     </td>
                     <td className="px-5 py-3.5" style={{ color: 'var(--text-muted)' }}>
                       {r.fullPowerHours.toFixed(2)}

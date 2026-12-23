@@ -20,7 +20,8 @@ export const EnergyFlowPanel: React.FC<EnergyFlowPanelProps> = ({ data }) => {
   const loadActive = summary.consumptionPowerW > 5;
   const battPower = summary.batteryPowerW;
   const battActive = Math.abs(battPower) > 5;
-  const battDischarging = battPower > 5;
+  // Backend menormalisasi tanda Deye: positif = charging, negatif = discharging.
+  const battDischarging = battPower < -5;
   const loggerDevice = devices.find((d) => d.deviceType === 'COLLECTOR');
 
   const nodeStroke = (id: NodeId, accent: string) =>

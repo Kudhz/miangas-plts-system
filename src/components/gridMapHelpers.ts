@@ -214,17 +214,17 @@ export const NODE_KIND_PRESETS: Record<
     telemetryBind: 'genset',
   },
   switch: {
-    label: 'Switch / COS / ATS',
-    title: 'COS / ATS',
-    subtitle: '3-WAY · 300A',
+    label: 'Saklar Pemilih / COS / ATS',
+    title: 'SAKLAR PEMILIH',
+    subtitle: 'Inverter atau Genset',
     icon: 'git-branch',
     tone: 'purple',
     width: 164,
     height: 166,
     switchPositions: [
-      { key: 'I', label: 'SUMBER 1' },
-      { key: '0', label: 'OFF' },
-      { key: 'II', label: 'SUMBER 2', active: true, badge: 'NORM' },
+      { key: 'I', label: 'Inverter', active: true, badge: 'NORM' },
+      { key: '0', label: 'Off' },
+      { key: 'II', label: 'Genset' },
     ],
     telemetryBind: 'none',
   },
@@ -397,10 +397,61 @@ export function computeDynamicEdgeFlow(
   nodes: GridNode[],
   overrides: Record<string, string>
 ): { animated: boolean; energized: boolean; style: 'solid' | 'dashed' } {
+  // Specialized real electrical logic for Electrical Main Grid System (Saklar Pemilih Inverter/Off/Genset)
+  const selectorNode = nodes.find((n) => n.id === 'node-selector');
+  if (selectorNode) {
+    const sel = getSwitchActiveKey(selectorNode, overrides) ?? 'I';
+    const selOff = sel === '0';
+    const onGenset = sel === 'II';
+    const onInverter = !selOff && !onGenset;
+    const mdpLive = !selOff;
+
+    // Sumber utama selalu mengisi inverter (PLN + PLTS + baterai)
+    if (
+      edge.id === 'edge-pln-inv' ||
+      edge.id === 'edge-plts-inv' ||
+      edge.id === 'edge-inv-battery'
+    ) {
+      return { animated: true, energized: true, style: 'solid' };
+    }
+    // Output inverter menuju saklar pemilih aktif saat posisi Inverter
+    if (
+      edge.id === 'edge-inv-mcb' ||
+      edge.id === 'edge-mcb-selector' ||
+      (edge.to === 'node-selector' && edge.from !== 'node-genset')
+    ) {
+      return {
+        animated: onInverter,
+        energized: onInverter,
+        style: onInverter ? 'solid' : 'dashed',
+      };
+    }
+    // Genset aktif hanya saat saklar pemilih di posisi Genset
+    if (
+      edge.id === 'edge-genset-selector' ||
+      (edge.from === 'node-genset' && edge.to === 'node-selector')
+    ) {
+      return {
+        animated: onGenset,
+        energized: onGenset,
+        style: onGenset ? 'solid' : 'dashed',
+      };
+    }
+    // MDP dan seluruh beban energized saat saklar tidak OFF
+    if (edge.from === 'node-selector' || edge.from === 'node-mdp') {
+      return {
+        animated: mdpLive,
+        energized: mdpLive,
+        style: mdpLive ? 'solid' : 'dashed',
+      };
+    }
+    return { animated: edge.animated, energized: true, style: edge.style };
+  }
+
   const cos1Node = nodes.find((n) => n.id === 'node-cos1');
   const cos2Node = nodes.find((n) => n.id === 'node-cos2');
 
-  // Specialized real electrical logic for Electrical Main Grid System (COS 1 + COS 2)
+  // Legacy logic for older stored Electrical Main Grid maps (COS 1 + COS 2)
   if (cos1Node && cos2Node) {
     const c1 = getSwitchActiveKey(cos1Node, overrides) ?? 'II';
     const c2 = getSwitchActiveKey(cos2Node, overrides) ?? 'I';
@@ -464,6 +515,21 @@ export function getActiveSupplyStatus(
   nodes: GridNode[],
   overrides: Record<string, string>
 ): { label: string; tone: GridTone } | null {
+  const selectorNode = nodes.find((n) => n.id === 'node-selector');
+  if (selectorNode) {
+    const sel = getSwitchActiveKey(selectorNode, overrides) ?? 'I';
+    if (sel === '0') {
+      return { label: 'Suplai MDP: OFF (Saklar Pemilih = OFF)', tone: 'red' };
+    }
+    if (sel === 'II') {
+      return { label: 'Suplai MDP: GENSET 100 kVA (Saklar Pemilih = Genset)', tone: 'amber' };
+    }
+    return {
+      label: 'Suplai MDP: PLTS + PLN Hybrid Normal (Saklar Pemilih = Inverter)',
+      tone: 'emerald',
+    };
+  }
+
   const cos1Node = nodes.find((n) => n.id === 'node-cos1');
   const cos2Node = nodes.find((n) => n.id === 'node-cos2');
   if (!cos1Node || !cos2Node) return null;

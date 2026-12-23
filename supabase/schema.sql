@@ -73,3 +73,4 @@ alter table public.plts_grid_maps enable row level security;
 
 grant usage on schema public to service_role;
 grant all privileges on table public.plts_users, public.plts_tickets, public.plts_contacts, public.plts_audit_logs, public.plts_grid_maps to service_role;
+

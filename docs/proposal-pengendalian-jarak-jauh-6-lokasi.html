@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Proposal Pengendalian Jarak Jauh Beban Listrik 3 Fasa - Bandar Udara Miangas</title>
+<style>
+@page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+* { box-sizing: border-box; }
+body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 10pt; line-height: 1.5; color: #1a1a1a; margin: 0; }
+h1 { font-size: 18pt; text-align: center; color: #0f2b46; margin: 0 0 4mm; letter-spacing: 0.5px; }
+h2 { font-size: 14pt; text-align: center; color: #0f2b46; margin: 0 0 8mm; line-height: 1.35; font-weight: 700; }
+h3 { font-size: 12pt; color: #0f2b46; border-bottom: 1.5px solid #0f2b46; padding-bottom: 1.5mm; margin: 8mm 0 3mm; page-break-after: avoid; }
+h4 { font-size: 10.5pt; color: #0f2b46; margin: 5mm 0 2mm; page-break-after: avoid; }
+p { margin: 0 0 4mm; text-align: justify; }
+ul, ol { margin: 0 0 4mm 5mm; padding-left: 5mm; }
+li { margin-bottom: 1.2mm; }
+hr { border: 0; border-top: 1px solid #c9d2da; margin: 6mm 0; }
+table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 0.5pt solid #9aa8b4; padding: 1.8mm 2.2mm; vertical-align: top; }
+th { background: #e8eef4; color: #0f2b46; font-weight: 700; text-align: left; }
+tr { page-break-inside: avoid; }
+td:first-child, th:first-child { text-align: center; }
+pre { background: #f4f6f8; border-left: 2.5pt solid #0f2b46; padding: 3mm 4mm; font-family: "Liberation Mono", Consolas, monospace; font-size: 8.5pt; line-height: 1.35; white-space: pre-wrap; page-break-inside: avoid; margin: 3mm 0 5mm; }
+code { font-family: "Liberation Mono", Consolas, monospace; font-size: 0.92em; background: #f1f3f5; padding: 0.3mm 1mm; border-radius: 2px; }
+pre code { background: none; padding: 0; }
+strong { color: #102a43; }
+blockquote { margin: 3mm 0; padding: 2mm 4mm; border-left: 2.5pt solid #b08968; background: #faf7f2; }
+</style>
+</head>
+<body>
+<h1>PROPOSAL PENGADAAN DAN PEMASANGAN</h1>
+<h2>SISTEM PENGENDALIAN JARAK JAUH BEBAN LISTRIK 3 FASA BERBASIS IoT PADA ENAM LOKASI</h2>
+<p><strong>Bandar Udara Miangas</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kepada</strong></td>
+<td>Kepala Unit Penyelenggara Bandar Udara Miangas</td>
+</tr>
+<tr>
+<td><strong>Diajukan oleh</strong></td>
+<td>Tim Pengelola Dashboard PLTS Bandar Udara Miangas</td>
+</tr>
+<tr>
+<td><strong>Tanggal</strong></td>
+<td>22 Desember 2026</td>
+</tr>
+<tr>
+<td><strong>Lokasi</strong></td>
+<td>Bandar Udara Miangas</td>
+</tr>
+<tr>
+<td><strong>Status</strong></td>
+<td>Usulan / permohonan persetujuan</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>1. Ringkasan Eksekutif</h2>
+<p>Sistem kelistrikan Bandar Udara Miangas saat ini melayani enam lokasi beban 3 fasa dari Panel Distribusi Utama (MDP) yang disuplai oleh PLN, PLTS, dan genset cadangan. Pemutusan dan penyambungan beban masih dilakukan secara manual di panel, sehingga pengelola tidak memiliki informasi status beban dari jauh dan memerlukan waktu untuk bertindak saat terjadi kondisi tidak normal.</p>
+<p>Proposal ini mengusulkan pemasangan <strong>kontaktor 3 fasa dan smart relay (relay pintar) pada setiap jalur beban</strong> tanpa mengganti MCCB/MCB yang sudah terpasang. MCCB/MCB tetap berfungsi sebagai pengaman dan isolasi, sedangkan kontaktor berfungsi sebagai saklar operasi harian yang dapat dikendalikan dari web dashboard <code>plts.lupinlabs.lol</code>. Sistem tetap menyediakan mode pengoperasian manual di panel.</p>
+<p>Estimasi biaya indikatif untuk enam lokasi adalah <strong>Rp14.700.000,-</strong> (di luar PPN), dengan opsi gateway lokal sebagai tambahan apabila diperlukan pengendalian yang tetap berjalan pada jaringan lokal.</p>
+<hr />
+<h2>2. Latar Belakang</h2>
+<ol>
+<li>Bandar Udara Miangas memiliki sistem kelistrikan hybrid dengan sumber PLN 35 kVA, PLTS 20 kWp, dan genset cadangan 100 kVA.</li>
+<li>Terdapat enam lokasi beban 3 fasa yang perlu dipantau dan dikendalikan:
+   - Terminal (Gedung Penumpang)
+   - Power House
+   - Kantor (Perkantoran)
+   - PK-PPK (Perawatan Kendaraan)
+   - Rumah Dinas
+   - Pompa Air</li>
+<li>Pengelola telah memiliki dashboard PLTS berbasis web yang menampilkan kondisi sistem kelistrikan dan Grid Map. Dashboard tersebut dapat dikembangkan untuk mengendalikan beban.</li>
+<li>Pengendalian manual di panel memerlukan kehadiran petugas di lokasi, terutama pada malam hari, hari libur, atau saat kondisi cuaca ekstrem.</li>
+</ol>
+<hr />
+<h2>3. Permasalahan</h2>
+<table>
+<thead>
+<tr>
+<th>No</th>
+<th>Permasalahan</th>
+<th>Dampak</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Beban hanya dapat dihidupkan/dimatikan dari panel secara manual</td>
+<td>Respons terhadap kondisi darurat atau penghematan energi menjadi lambat</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Status nyala/mati beban tidak diketahui dari jarak jauh</td>
+<td>Petugas harus melakukan pengecekan fisik</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Penggantian MCCB/MCB dengan perangkat pintar berisiko mengubah desain proteksi</td>
+<td>Keamanan instalasi dan keandalan proteksi dapat menurun</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Beban motor seperti pompa air memerlukan proteksi tambahan</td>
+<td>Risiko kerusakan motor, pompa kering, atau gangguan fase</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Kondisi lingkungan Miangas rentan petir, korosi, dan kelembapan</td>
+<td>Perangkat elektronik perlu perlindungan yang memadai</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>4. Tujuan dan Manfaat</h2>
+<h3>4.1 Tujuan</h3>
+<ol>
+<li>Menyediakan sarana on/off beban 3 fasa dari jarak jauh melalui dashboard web.</li>
+<li>Mempertahankan MCCB/MCB existing sebagai pengaman utama dan proteksi cabang.</li>
+<li>Menyediakan monitoring status beban dan riwayat perintah.</li>
+<li>Menyediakan mode manual di panel sebagai cadangan.</li>
+<li>Meningkatkan keselamatan dan keandalan operasi sistem kelistrikan.</li>
+</ol>
+<h3>4.2 Manfaat</h3>
+<ul>
+<li>Penghematan waktu dan tenaga petugas dalam pengoperasian beban.</li>
+<li>Pengurangan konsumsi energi pada lokasi yang tidak digunakan.</li>
+<li>Deteksi dini dan respons lebih cepat terhadap kondisi tidak normal.</li>
+<li>Data pemakaian listrik per lokasi untuk mendukung pengelolaan energi.</li>
+<li>Peningkatan kesiapan operasional bandar udara.</li>
+</ul>
+<hr />
+<h2>5. Ruang Lingkup</h2>
+<h3>5.1 Lokasi Beban</h3>
+<table>
+<thead>
+<tr>
+<th>No</th>
+<th>Lokasi</th>
+<th>Jenis Beban</th>
+<th>Fasa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Terminal</td>
+<td>Gedung Penumpang</td>
+<td>3 fasa</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Power House</td>
+<td>Beban operasional</td>
+<td>3 fasa</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Kantor</td>
+<td>Perkantoran</td>
+<td>3 fasa</td>
+</tr>
+<tr>
+<td>4</td>
+<td>PK-PPK</td>
+<td>Perawatan Kendaraan</td>
+<td>3 fasa</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Rumah Dinas</td>
+<td>Tempat Tinggal</td>
+<td>3 fasa</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Pompa Air</td>
+<td>Motor Pompa</td>
+<td>3 fasa</td>
+</tr>
+</tbody>
+</table>
+<h3>5.2 Batasan Pekerjaan</h3>
+<ol>
+<li><strong>Tidak mengganti MCCB 100 A maupun MCB tap existing.</strong> Seluruh pengaman existing tetap berfungsi sesuai desain.</li>
+<li>Pekerjaan meliputi penambahan kontaktor 3 fasa, smart relay, rangkaian kontrol, indikator, dan saklar mode pada panel.</li>
+<li>Pengendalian dilakukan pada jalur beban setelah MCCB/MCB existing.</li>
+<li>Integrasi dilakukan ke dashboard web yang sudah ada.</li>
+<li>Saklar pemilih sumber (Inverter/Off/Genset) dan MCCB utama tidak dikendalikan dari jarak jauh.</li>
+</ol>
+<hr />
+<h2>6. Prinsip Solusi</h2>
+<h3>6.1 Alur Daya</h3>
+<p><code>text
+MCCB / MCB existing (tetap sebagai proteksi)
+        │
+        ▼
+Kontaktor 3P (saklar operasi harian)
+        │
+        ▼
+Beban 3 fasa (6 lokasi)</code></p>
+<h3>6.2 Alur Kendali</h3>
+<p><code>text
+Dashboard Web
+      │
+      ▼
+API Server (autentikasi &amp; validasi perintah)
+      │
+      ▼
+Smart Relay (dry contact)
+      │
+      ▼
+Coil Kontaktor 3P
+      │
+      ▼
+Beban 3 fasa</code></p>
+<h3>6.3 Alasan Tidak Mengganti MCCB/MCB</h3>
+<ul>
+<li>MCCB/MCB sudah memiliki rating, kurva, dan breaking capacity sesuai desain proteksi.</li>
+<li>Kontaktor jauh lebih murah dan mudah diganti dibanding MCCB utama.</li>
+<li>Pengaman tetap bekerja saat perangkat pintar atau jaringan internet mengalami gangguan.</li>
+<li>Sesuai prinsip instalasi: kontaktor bukan pengganti pengaman; kontaktor adalah perangkat switching.</li>
+</ul>
+<hr />
+<h2>7. Spesifikasi Teknis Ringkas</h2>
+<ol>
+<li><strong>Kontaktor 3 fasa</strong>: coil 220 V AC, rating arus disesuaikan dengan arus nominal tiap beban; untuk pompa air menggunakan rating AC-3 dan dilengkapi thermal overload.</li>
+<li><strong>Smart relay</strong>: tipe dry-contact, mendukung Wi-Fi 2,4 GHz, terintegrasi dengan ecosystem Tuya atau setara; 4 channel per modul untuk efisiensi.</li>
+<li><strong>Saklar mode panel</strong>: <code>LOCAL / OFF / REMOTE</code> per lokasi, tombol START/STOP lokal untuk beban yang memerlukan, serta lampu indikator posisi.</li>
+<li><strong>Rangkaian kontrol</strong>: MCB kontrol 2 A, terminal, ferrule, kabel kontrol, dan label sesuai standar.</li>
+<li><strong>Proteksi tambahan</strong>: SPD tipe 2 3 fasa untuk panel, proteksi phase failure dan thermal overload untuk pompa.</li>
+<li><strong>Enclosure</strong>: box panel IP65, tahan UV dan korosi, sesuai kondisi lingkungan Bandar Udara Miangas.</li>
+<li><strong>Komunikasi</strong>: internet bandara yang tersedia; jaringan Wi-Fi 2,4 GHz di area panel; disarankan tersedia UPS kecil untuk router/gateway.</li>
+<li><strong>Integrasi</strong>: backend dashboard menyimpan konfigurasi lokasi, memanggil API smart relay, mencatat audit log, dan menampilkan status pada Grid Map.</li>
+</ol>
+<hr />
+<h2>8. Tahapan Implementasi</h2>
+<table>
+<thead>
+<tr>
+<th>Tahap</th>
+<th>Kegiatan</th>
+<th>Estimasi Waktu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Koordinasi, survei panel, pengukuran arus/FLA, verifikasi ketersediaan netral dan Wi-Fi</td>
+<td>1 minggu</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Finalisasi desain, pengadaan perangkat</td>
+<td>2 minggu</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Instalasi panel, kontaktor, smart relay, dan kabel kontrol</td>
+<td>2 minggu</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Integrasi API dashboard, konfigurasi lokasi, pengujian</td>
+<td>1 minggu</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Commissioning, uji beban, uji gagal jaringan, pelatihan, serah terima</td>
+<td>1 minggu</td>
+</tr>
+</tbody>
+</table>
+<p>Total estimasi: <strong>5–7 minggu</strong> setelah persetujuan dan ketersediaan perangkat.</p>
+<hr />
+<h2>9. Rencana Anggaran Biaya (Estimasi)</h2>
+<p>Harga merupakan estimasi indikatif pasar per Desember 2026, belum termasuk PPN, dan perlu dikonfirmasi melalui penawaran vendor sebelum pengadaan.</p>
+<table>
+<thead>
+<tr>
+<th>No</th>
+<th>Uraian</th>
+<th>Volume</th>
+<th align="right">Satuan</th>
+<th align="right">Harga Satuan (Rp)</th>
+<th align="right">Jumlah (Rp)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A</strong></td>
+<td><strong>Perangkat Keras</strong></td>
+<td></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>1</td>
+<td>Kontaktor 3P, coil 220 V (rating sesuai beban; AC-3 untuk pompa)</td>
+<td>6</td>
+<td align="right">unit</td>
+<td align="right">500.000</td>
+<td align="right">3.000.000</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Smart relay 4-channel dry-contact DIN (Tuya atau setara)</td>
+<td>2</td>
+<td align="right">unit</td>
+<td align="right">650.000</td>
+<td align="right">1.300.000</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Thermal overload relay + phase failure relay</td>
+<td>1</td>
+<td align="right">set</td>
+<td align="right">750.000</td>
+<td align="right">750.000</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Saklar LOCAL/OFF/REMOTE + tombol start/stop + lampu indikator</td>
+<td>6</td>
+<td align="right">set</td>
+<td align="right">150.000</td>
+<td align="right">900.000</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Box panel IP65, DIN rail, terminal, MCB kontrol, ferrule, label</td>
+<td>1</td>
+<td align="right">set</td>
+<td align="right">1.800.000</td>
+<td align="right">1.800.000</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Kabel kontrol, kabel daya tambahan, conduit, gland, aksesori</td>
+<td>1</td>
+<td align="right">lot</td>
+<td align="right">750.000</td>
+<td align="right">750.000</td>
+</tr>
+<tr>
+<td>7</td>
+<td>SPD tipe 2 3 fasa + proteksi rangkaian kontrol</td>
+<td>1</td>
+<td align="right">set</td>
+<td align="right">850.000</td>
+<td align="right">850.000</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Subtotal Perangkat Keras</strong></td>
+<td></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"><strong>9.350.000</strong></td>
+</tr>
+<tr>
+<td><strong>B</strong></td>
+<td><strong>Jasa dan Pengembangan</strong></td>
+<td></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Instalasi dan modifikasi panel oleh teknisi listrik berkompeten</td>
+<td>1</td>
+<td align="right">lot</td>
+<td align="right">2.000.000</td>
+<td align="right">2.000.000</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Integrasi dashboard/API, mapping 6 lokasi, audit log, pengujian</td>
+<td>1</td>
+<td align="right">lot</td>
+<td align="right">1.500.000</td>
+<td align="right">1.500.000</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Commissioning, dokumentasi, dan pelatihan operator</td>
+<td>1</td>
+<td align="right">lot</td>
+<td align="right">500.000</td>
+<td align="right">500.000</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Subtotal Jasa</strong></td>
+<td></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"><strong>4.000.000</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Subtotal A + B</strong></td>
+<td></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"><strong>13.350.000</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Biaya Kontingensi 10%</strong></td>
+<td></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"><strong>1.335.000</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><strong>TOTAL ESTIMASI</strong></td>
+<td></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"><strong>14.685.000</strong></td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Dibulatkan</strong></td>
+<td></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"><strong>14.700.000</strong></td>
+</tr>
+</tbody>
+</table>
+<h3>Opsi Tambahan: Gateway Lokal (Opsional)</h3>
+<p>Apabila pengendalian juga harus tetap berjalan ketika internet/cloud mengalami gangguan, dapat ditambahkan gateway lokal di panel:</p>
+<table>
+<thead>
+<tr>
+<th>Uraian</th>
+<th align="right">Estimasi (Rp)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gateway lokal (mini PC/ESP32) + casing + UPS kecil</td>
+<td align="right">2.500.000</td>
+</tr>
+<tr>
+<td>Integrasi MQTT/Cloudflare Tunnel dan pengujian lokal</td>
+<td align="right">1.500.000</td>
+</tr>
+<tr>
+<td><strong>Total Opsi Gateway Lokal</strong></td>
+<td align="right"><strong>4.000.000</strong></td>
+</tr>
+</tbody>
+</table>
+<h3>Catatan Anggaran</h3>
+<ol>
+<li>Biaya listrik, internet, dan kabel feeder existing tidak termasuk.</li>
+<li>Jika sebagian beban memiliki arus di atas 63 A, harga kontaktor dan kabel perlu disesuaikan.</li>
+<li>Pekerjaan dapat dilaksanakan bertahap, misalnya 2 lokasi prioritas terlebih dahulu, kemudian 4 lokasi berikutnya.</li>
+<li>Harga perangkat dapat berubah sesuai kurs, ketersediaan, dan penawaran vendor.</li>
+</ol>
+<hr />
+<h2>10. Analisis Risiko dan Mitigasi</h2>
+<table>
+<thead>
+<tr>
+<th>Risiko</th>
+<th>Dampak</th>
+<th>Mitigasi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Internet atau cloud gangguan</td>
+<td>Beban tidak dapat dikendalikan dari web</td>
+<td>Sediakan mode LOCAL di panel; smart relay tetap dapat dioperasikan manual; opsi gateway lokal</td>
+</tr>
+<tr>
+<td>Petir dan lonjakan listrik</td>
+<td>Kerusakan perangkat elektronik</td>
+<td>Pasang SPD tipe 2, grounding yang baik, enclosure tertutup</td>
+</tr>
+<tr>
+<td>Korosi udara laut</td>
+<td>Terminal/komponen berkarat</td>
+<td>Gunakan enclosure IP65, kabel tahan UV, terminal tinned, silica gel</td>
+</tr>
+<tr>
+<td>Kesalahan urutan operasi</td>
+<td>Beban sensitif terganggu</td>
+<td>Konfirmasi sebelum on/off, jeda start antar beban, batas waktu operasional</td>
+</tr>
+<tr>
+<td>Pompa air kering/overload</td>
+<td>Kerusakan motor</td>
+<td>Thermal overload, phase failure relay, proteksi dry-run, batas runtime</td>
+</tr>
+<tr>
+<td>Akses tidak sah</td>
+<td>Perintah tidak terkontrol</td>
+<td>Autentikasi, role-based access, audit log, HTTPS</td>
+</tr>
+<tr>
+<td>Pekerjaan saat bertegangan</td>
+<td>Risiko keselamatan</td>
+<td>LOTO, teknisi berkompeten, uji tegangan sebelum bekerja</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>11. Keberlanjutan dan Operasional</h2>
+<ol>
+<li>Dokumen as-built, diagram panel, dan daftar perangkat diserahkan setelah commissioning.</li>
+<li>Dua orang operator dilatih untuk menggunakan dashboard dan mengoperasikan mode manual.</li>
+<li>Jadwal pemeriksaan rutin: kebersihan panel, kekencangan terminal, uji fungsi remote, dan uji mode local setiap 3–6 bulan.</li>
+<li>Suku cadang minimal satu kontaktor dan satu smart relay disimpan untuk kebutuhan darurat.</li>
+</ol>
+<hr />
+<h2>12. Data yang Diperlukan Sebelum Pengadaan</h2>
+<ol>
+<li>Foto dan rating MCB tap masing-masing lokasi (arus, 3P/4P, merek).</li>
+<li>Nameplate pompa air: daya kW/HP, arus nominal (FLA), metode starting.</li>
+<li>Ketersediaan netral 220 V di panel untuk coil kontaktor dan rangkaian kontrol.</li>
+<li>Kondisi ruang panel MDP dan area pemasangan.</li>
+<li>Ketersediaan sinyal Wi-Fi 2,4 GHz dan internet di area panel.</li>
+<li>Daftar lokasi yang diizinkan untuk dikendalikan dari jauh serta batasan operasionalnya.</li>
+</ol>
+<hr />
+<h2>13. Penutup</h2>
+<p>Demikian proposal ini disampaikan untuk menjadi bahan pertimbangan dan persetujuan. Dengan mempertahankan MCCB/MCB existing dan menambahkan kontaktor serta smart relay, sistem pengendalian jarak jauh dapat diterapkan dengan biaya yang relatif hemat, risiko proteksi yang minimal, dan tetap menyediakan pengoperasian manual di panel.</p>
+<p>Kami mengharapkan dukungan dan persetujuan Bapak/Ibu untuk pelaksanaan kegiatan ini.</p>
+<hr />
+<h2>Lembar Persetujuan</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Pemohon</th>
+<th>Mengetahui / Menyetujui</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Jabatan</td>
+<td>Tim Pengelola Dashboard PLTS</td>
+<td>Kepala Unit Penyelenggara Bandar Udara Miangas</td>
+</tr>
+<tr>
+<td>Nama</td>
+<td>................................</td>
+<td>................................</td>
+</tr>
+<tr>
+<td>NIP/NIK</td>
+<td>................................</td>
+<td>................................</td>
+</tr>
+<tr>
+<td>Tanda Tangan</td>
+<td>................................</td>
+<td>................................</td>
+</tr>
+<tr>
+<td>Tanggal</td>
+<td>................................</td>
+<td>................................</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>Lampiran</h2>
+<ul>
+<li>Diagram rangkaian remote pompa air 3 fase: <code>docs/remote-pompa-3phase.svg</code></li>
+<li>Catatan teknis remote pompa air 3 fase: <code>docs/remote-pompa-3phase.md</code></li>
+<li>Tampilan Grid Map sistem kelistrikan utama: menu Grid Map pada dashboard PLTS</li>
+</ul>
+</body>
+</html>

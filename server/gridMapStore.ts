@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { buildElectricalMainGridSeed } from './electricalMainGridSeed.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, '') || '';
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -202,357 +203,6 @@ interface SbGridMapRow {
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'grid-maps.json');
-
-export function buildElectricalMainGridSeed(): GridMapDocument {
-  const now = new Date().toISOString();
-  return {
-    id: 'electrical-main-grid',
-    name: 'Electrical Main Grid System',
-    subtitle: 'PLN 35 kVA • PLTS Inverter 20 kW + Baterai • Genset Cadangan',
-    category: 'Electrical',
-    isDefault: true,
-    createdAt: now,
-    updatedAt: now,
-    data: {
-      canvas: { width: 1200, height: 610 },
-      zones: [
-        {
-          id: 'zone-gedung-a',
-          label: 'GEDUNG A',
-          x: 24,
-          y: 28,
-          width: 656,
-          height: 468,
-          tone: 'slate',
-        },
-        {
-          id: 'zone-gedung-b',
-          label: 'GEDUNG B',
-          tag: '±2 m dari Gedung A',
-          x: 752,
-          y: 28,
-          width: 424,
-          height: 190,
-          tone: 'amber',
-        },
-        {
-          id: 'zone-gedung-c',
-          label: 'GEDUNG C',
-          x: 752,
-          y: 294,
-          width: 424,
-          height: 202,
-          tone: 'blue',
-        },
-      ],
-      nodes: [
-        {
-          id: 'node-pln',
-          badge: '1',
-          title: 'METERAN PLN',
-          subtitle: '3 fasa · di teras',
-          kind: 'device',
-          icon: 'gauge',
-          tone: 'red',
-          x: 48,
-          y: 66,
-          width: 186,
-          height: 112,
-          statusLabel: 'Utility Grid',
-          telemetryBind: 'grid',
-        },
-        {
-          id: 'node-cos1',
-          badge: '2',
-          title: 'COS 1',
-          subtitle: '3-WAY · 300A',
-          kind: 'switch',
-          icon: 'git-branch',
-          tone: 'purple',
-          x: 294,
-          y: 66,
-          width: 162,
-          height: 166,
-          switchPositions: [
-            { key: 'I', label: 'PLN' },
-            { key: '0', label: 'OFF' },
-            { key: 'II', label: 'PLTS', active: true, badge: 'NORM' },
-          ],
-        },
-        {
-          id: 'node-cos2',
-          badge: '3',
-          title: 'COS 2',
-          subtitle: '3-WAY · 300A',
-          kind: 'switch',
-          icon: 'git-branch',
-          tone: 'purple',
-          x: 494,
-          y: 66,
-          width: 164,
-          height: 166,
-          switchPositions: [
-            { key: 'I', label: 'PLN/PLTS', active: true, badge: 'NORM' },
-            { key: '0', label: 'OFF' },
-            { key: 'II', label: 'GENSET' },
-          ],
-        },
-        {
-          id: 'node-mdp',
-          badge: '4',
-          title: 'MDP',
-          subtitle: 'Panel distribusi utama',
-          kind: 'device',
-          icon: 'server',
-          tone: 'emerald',
-          x: 458,
-          y: 344,
-          width: 200,
-          height: 102,
-          statusLabel: 'Active Bus',
-          telemetryBind: 'load',
-        },
-        {
-          id: 'node-loads',
-          title: 'MDP Melayani',
-          subtitle: '6 Zona Beban Bandara',
-          kind: 'loads',
-          icon: 'building',
-          tone: 'emerald',
-          x: 110,
-          y: 320,
-          width: 300,
-          height: 146,
-          loadItems: [
-            'Perumahan Dinas',
-            'Unit PK',
-            'Terminal',
-            'Unit PH',
-            'Kantor',
-            'Rumah Pompa Air',
-          ],
-        },
-        {
-          id: 'node-genset',
-          badge: '5',
-          title: 'GENSET',
-          subtitle: 'Cadangan darurat',
-          kind: 'device',
-          icon: 'fuel',
-          tone: 'amber',
-          x: 786,
-          y: 74,
-          width: 274,
-          height: 110,
-          statusLabel: 'STANDBY',
-          telemetryBind: 'genset',
-        },
-        {
-          id: 'node-inverter',
-          badge: '6',
-          title: 'INVERTER PLTS',
-          subtitle: 'DEYE SUN-20K · 3-PHASE HYBRID',
-          kind: 'inverter',
-          icon: 'cpu',
-          tone: 'blue',
-          x: 774,
-          y: 332,
-          width: 222,
-          height: 142,
-          specs: [
-            'Panel Surya + Baterai Lithium',
-            'UPS load keluar · GRID masuk',
-            'CT internal di dalam inverter',
-          ],
-          telemetryBind: 'inverter',
-        },
-        {
-          id: 'node-brk-inv',
-          title: 'BREAKER',
-          subtitle: '100A · proteksi',
-          kind: 'breaker',
-          icon: 'shield',
-          tone: 'blue',
-          x: 1012,
-          y: 360,
-          width: 68,
-          height: 86,
-        },
-        {
-          id: 'node-mccb',
-          title: 'MCCB',
-          subtitle: '300A · utama',
-          kind: 'breaker',
-          icon: 'shield',
-          tone: 'blue',
-          x: 1094,
-          y: 360,
-          width: 68,
-          height: 86,
-        },
-        {
-          id: 'node-brk-pln',
-          title: 'BREAKER 100A',
-          subtitle: 'panel Gedung C',
-          kind: 'breaker',
-          icon: 'shield',
-          tone: 'amber',
-          x: 696,
-          y: 526,
-          width: 148,
-          height: 58,
-        },
-      ],
-      edges: [
-        {
-          id: 'edge-pln-cos1',
-          from: 'node-pln',
-          to: 'node-cos1',
-          fromAnchor: 'right',
-          toAnchor: 'left',
-          label: 'PLN',
-          tone: 'amber',
-          style: 'dashed',
-          animated: true,
-        },
-        {
-          id: 'edge-cos1-cos2',
-          from: 'node-cos1',
-          to: 'node-cos2',
-          fromAnchor: 'right',
-          toAnchor: 'left',
-          tone: 'emerald',
-          style: 'solid',
-          animated: true,
-        },
-        {
-          id: 'edge-cos2-mdp',
-          from: 'node-cos2',
-          to: 'node-mdp',
-          fromAnchor: 'bottom',
-          toAnchor: 'top',
-          tone: 'emerald',
-          style: 'solid',
-          animated: true,
-        },
-        {
-          id: 'edge-mdp-loads',
-          from: 'node-mdp',
-          to: 'node-loads',
-          fromAnchor: 'left',
-          toAnchor: 'right',
-          tone: 'emerald',
-          style: 'solid',
-          animated: true,
-        },
-        {
-          id: 'edge-genset-cos2',
-          from: 'node-genset',
-          to: 'node-cos2',
-          fromAnchor: 'left',
-          toAnchor: 'right',
-          label: 'ke COS 2',
-          labelPos: { x: 714, y: 120 },
-          tone: 'amber',
-          style: 'dashed',
-          animated: false,
-        },
-        {
-          id: 'edge-inv-brk',
-          from: 'node-inverter',
-          to: 'node-brk-inv',
-          fromAnchor: 'right',
-          toAnchor: 'left',
-          tone: 'blue',
-          style: 'solid',
-          animated: true,
-        },
-        {
-          id: 'edge-brk-mccb',
-          from: 'node-brk-inv',
-          to: 'node-mccb',
-          fromAnchor: 'right',
-          toAnchor: 'left',
-          tone: 'blue',
-          style: 'solid',
-          animated: true,
-        },
-        {
-          id: 'edge-mccb-cos1',
-          from: 'node-mccb',
-          to: 'node-cos1',
-          fromAnchor: 'top',
-          toAnchor: 'bottom',
-          waypoints: [
-            { x: 1128, y: 262 },
-            { x: 375, y: 262 },
-          ],
-          label: 'jalur output PLTS (UPS load) — COS 1 posisi PLTS',
-          labelPos: { x: 874, y: 262 },
-          tone: 'blue',
-          style: 'solid',
-          animated: true,
-        },
-        {
-          id: 'edge-pln-brk-pln',
-          from: 'node-pln',
-          to: 'node-brk-pln',
-          fromAnchor: 'bottom',
-          toAnchor: 'left',
-          waypoints: [{ x: 82, y: 555 }],
-          label: 'jalur PLN terpisah: meteran → port GRID inverter',
-          sublabel: '(supplement + cas baterai + bypass otomatis)',
-          labelPos: { x: 386, y: 555 },
-          tone: 'amber',
-          style: 'dashed',
-          animated: true,
-        },
-        {
-          id: 'edge-brk-pln-inv',
-          from: 'node-brk-pln',
-          to: 'node-inverter',
-          fromAnchor: 'right',
-          toAnchor: 'bottom',
-          waypoints: [{ x: 885, y: 555 }],
-          tone: 'amber',
-          style: 'dashed',
-          animated: true,
-        },
-      ],
-      notesTitle: 'KETERANGAN — CARA SISTEM BEKERJA',
-      notes: [
-        {
-          id: 'note-normal',
-          title: 'Posisi normal (jangan digerakkan harian):',
-          body: 'COS 1 di PLTS, COS 2 di PLN/PLTS. Perpindahan sumber terjadi otomatis di dalam Inverter.',
-        },
-        {
-          id: 'note-siang',
-          title: 'Siang hari:',
-          body: 'Panel surya menyuplai seluruh gedung lewat MDP, kelebihannya mengecas baterai.',
-        },
-        {
-          id: 'note-malam',
-          title: 'Malam hari:',
-          body: 'Baterai menyuplai gedung. Baterai turun sampai 30%, PLN mengambil alih otomatis (bypass) dan bisa sekalian mengecas baterai.',
-        },
-        {
-          id: 'note-padam',
-          title: 'PLN padam:',
-          body: 'Gedung tetap hidup dari baterai/panel surya. Padam lama dan baterai menipis → pindah COS 2 ke GENSET, nyalakan genset.',
-        },
-        {
-          id: 'note-perawatan',
-          title: 'Inverter rusak / perawatan:',
-          body: 'Pindah COS 1 ke PLN. Gedung disuplai langsung dari meteran PLN.',
-        },
-      ],
-      warningTitle: 'DILARANG:',
-      warningText:
-        'Menghubungkan kabel output inverter langsung ke PLN, memindah COS saat beban puncak, membuka terminal tanpa mematikan breaker. Ragu atau trip berulang → hubungi supervisor.',
-    },
-  };
-}
 
 function mapSbRow(row: SbGridMapRow): GridMapDocument {
   return {
@@ -1343,6 +993,14 @@ export function buildAllDefaultSeeds(): GridMapDocument[] {
   return [buildElectricalMainGridSeed(), buildAirportCableAglSeed()];
 }
 
+// Upgrade stored electrical-main-grid that still holds the legacy COS1/COS2 topology
+function isLegacyElectricalMainGrid(m: { id: string; data?: GridMapPayload | null }): boolean {
+  if (m.id !== 'electrical-main-grid' || !m.data || !Array.isArray(m.data.nodes)) return false;
+  const hasSelector = m.data.nodes.some((n) => n.id === 'node-selector');
+  const hasLegacyCos = m.data.nodes.some((n) => n.id === 'node-cos1' || n.id === 'node-cos2');
+  return !hasSelector && hasLegacyCos;
+}
+
 function readLocal(): GridMapDocument[] {
   try {
     if (!fs.existsSync(DATA_FILE)) {
@@ -1357,16 +1015,24 @@ function readLocal(): GridMapDocument[] {
       writeLocal(seeded);
       return seeded;
     }
-    // Ensure any newly introduced default preset exists without overwriting user edits
+    // Ensure any newly introduced default preset exists without overwriting user edits.
+    // Legacy electrical-main-grid (COS1/COS2) is upgraded to the new selector topology.
     let changed = false;
+    const next = parsed.filter((m) => {
+      if (!isLegacyElectricalMainGrid(m)) return true;
+      changed = true;
+      return false;
+    });
     for (const seed of buildAllDefaultSeeds()) {
-      if (!parsed.some((m) => m.id === seed.id)) {
-        parsed.push(seed);
+      if (isLegacyElectricalMainGrid(parsed.find((m) => m.id === seed.id) || { id: '' })) {
+        next.push(seed);
+      } else if (!parsed.some((m) => m.id === seed.id)) {
+        next.push(seed);
         changed = true;
       }
     }
-    if (changed) writeLocal(parsed);
-    return parsed;
+    if (changed) writeLocal(next);
+    return next;
   } catch {
     return buildAllDefaultSeeds();
   }
@@ -1389,10 +1055,14 @@ export class GridMapStore {
     if (!this.seededPromise) {
       this.seededPromise = (async () => {
         try {
-          const rows = await sbFetch<Array<{ id: string }>>('plts_grid_maps', '?select=id');
-          const existingIds = new Set((rows || []).map((r) => r.id));
+          const rows = await sbFetch<Array<{ id: string; data?: GridMapPayload }>>(
+            'plts_grid_maps',
+            '?select=id,data'
+          );
+          const existing = new Map((rows || []).map((r) => [r.id, r]));
           for (const seed of buildAllDefaultSeeds()) {
-            if (!existingIds.has(seed.id)) {
+            const found = existing.get(seed.id);
+            if (!found) {
               await sbFetch('plts_grid_maps', '', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -1404,6 +1074,17 @@ export class GridMapStore {
                   data: seed.data,
                   created_at: seed.createdAt,
                   updated_at: seed.updatedAt,
+                }),
+              });
+            } else if (isLegacyElectricalMainGrid(found)) {
+              await sbFetch('plts_grid_maps', `?id=eq.${encodeURIComponent(seed.id)}`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                  name: seed.name,
+                  subtitle: seed.subtitle,
+                  category: seed.category,
+                  data: seed.data,
+                  updated_at: new Date().toISOString(),
                 }),
               });
             }

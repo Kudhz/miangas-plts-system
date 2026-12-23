@@ -4,12 +4,14 @@ import {
   Network,
   BarChart3,
   Cpu,
+  Siren,
   Sliders,
   ClipboardList,
   Server,
   Users,
   UserCog,
   Zap,
+  PlugZap,
   X,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -35,9 +37,11 @@ const PRIMARY_MENU: Array<{
   adminOnly?: boolean;
 }> = [
   { id: 'overview', label: 'Dashboard', icon: LayoutGrid },
+  { id: 'pln', label: 'PLN & Penghematan', icon: PlugZap },
   { id: 'gridmap', label: 'Grid Map', icon: Network },
   { id: 'reports', label: 'Laporan & Export', icon: BarChart3 },
   { id: 'diagnostics', label: '3-Phase & BMS', icon: Cpu },
+  { id: 'alerts', label: 'Alert & Fault', icon: Siren },
   { id: 'control', label: 'Inverter Control', icon: Sliders, adminOnly: true },
 ];
 

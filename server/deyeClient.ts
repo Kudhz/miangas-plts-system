@@ -70,6 +70,24 @@ export interface ParsedOverview {
     genVoltageV: number;
     genPowerW: number;
   }>;
+  grid: {
+    phases: Array<{
+      phase: 'L1 (R)' | 'L2 (S)' | 'L3 (T)';
+      voltageV: number;
+      currentA: number;
+      powerW: number;
+    }>;
+    totalPowerW: number;
+    frequencyHz: number;
+    powerFactor: number;
+    reactivePowerVar: number;
+    relayStatus: string;
+    status: string;
+    dailyImportKwh: number;
+    totalImportKwh: number;
+    dailyExportKwh: number;
+    totalExportKwh: number;
+  };
   battery: {
     soc: number;
     bmsSoc: number;
@@ -299,9 +317,11 @@ export class DeyeCloudClient {
         generationPowerW: stationLatest?.generationPower ?? pvTotalW,
         consumptionPowerW:
           stationLatest?.consumptionPower ?? num(tMap, 'TotalConsumptionPower'),
-        batteryPowerW: stationLatest?.batteryPower ?? num(tMap, 'BatteryPower'),
+        // Konvensi Deye: BatteryPower negatif = charging, positif = discharging.
+        // Dashboard dinormalisasi ke konvensi umum: positif = charging.
+        batteryPowerW: -((stationLatest?.batteryPower ?? num(tMap, 'BatteryPower')) || 0),
         batterySoc: stationLatest?.batterySOC ?? num(tMap, 'SOC'),
-        gridPowerW: stationLatest?.gridPower ?? 0,
+        gridPowerW: stationLatest?.gridPower ?? num(tMap, 'TotalGridPower'),
         generatorPowerW: num(tMap, 'TotalGeneratorPower'),
         ratedPowerW: num(tMap, 'RatedPower', 20000),
         dailyProductionKwh: num(tMap, 'DailyActiveProduction'),
@@ -343,14 +363,46 @@ export class DeyeCloudClient {
           genPowerW: num(tMap, 'GenPowerL3'),
         },
       ],
+      grid: {
+        phases: [
+          {
+            phase: 'L1 (R)',
+            voltageV: num(tMap, 'GridVoltageL1'),
+            currentA: num(tMap, 'GridCurrentL1'),
+            powerW: num(tMap, 'GridPowerL1'),
+          },
+          {
+            phase: 'L2 (S)',
+            voltageV: num(tMap, 'GridVoltageL2'),
+            currentA: num(tMap, 'GridCurrentL2'),
+            powerW: num(tMap, 'GridPowerL2'),
+          },
+          {
+            phase: 'L3 (T)',
+            voltageV: num(tMap, 'GridVoltageL3'),
+            currentA: num(tMap, 'GridCurrentL3'),
+            powerW: num(tMap, 'GridPowerL3'),
+          },
+        ],
+        totalPowerW: num(tMap, 'TotalGridPower', stationLatest?.gridPower ?? 0),
+        frequencyHz: num(tMap, 'GridFrequency', num(tMap, 'ACOutputFrequencyR', 50)),
+        powerFactor: num(tMap, 'PowerFactor'),
+        reactivePowerVar: num(tMap, 'TotalGridReactivePower'),
+        relayStatus: str(tMap, 'GridRelayStatus'),
+        status: str(tMap, 'GridStatus'),
+        dailyImportKwh: num(tMap, 'DailyEnergyPurchased'),
+        totalImportKwh: num(tMap, 'TotalEnergyBuy'),
+        dailyExportKwh: num(tMap, 'DailyGridFeedIn'),
+        totalExportKwh: num(tMap, 'TotalEnergySell'),
+      },
       battery: {
         soc: num(tMap, 'SOC'),
         bmsSoc: num(tMap, 'BMSSOC'),
         voltageV: num(tMap, 'BatteryVoltage'),
         bmsVoltageV: num(tMap, 'BMSVoltage'),
-        currentA: num(tMap, 'BatteryTotalCurrent'),
+        currentA: -num(tMap, 'BatteryTotalCurrent'),
         bmsCurrentA: num(tMap, 'BMSCurrent'),
-        powerW: num(tMap, 'BatteryPower'),
+        powerW: -num(tMap, 'BatteryPower'),
         temperatureC: num(tMap, 'Temperature- Battery'),
         ratedCapacityAh: num(tMap, 'BatteryRatedCapacity'),
         chargeVoltageV: num(tMap, 'BMSChargeVoltage'),
@@ -439,12 +491,17 @@ export class DeyeCloudClient {
         peakLoadTime: string | null;
         peakPvW: number;
         avgLoadW: number;
+        gridPeakW: number;
+        gridPeakTime: string | null;
+        gridImportKwh: number;
+        gridExportKwh: number;
         points: Array<{
           time: string;
           timestamp: number;
           pvW: number;
           loadW: number;
           batteryW: number;
+          gridW: number;
           soc: number;
         }>;
       };
@@ -458,6 +515,9 @@ export class DeyeCloudClient {
       stationDataItems?: Array<{
         generationPower?: number | null;
         consumptionPower?: number | null;
+        gridPower?: number | null;
+        purchasePower?: number | null;
+        wirePower?: number | null;
         batteryPower?: number | null;
         batterySOC?: number | null;
         timeStamp?: number | null;
@@ -484,7 +544,8 @@ export class DeyeCloudClient {
         timestamp: ts,
         pvW: Number(it.generationPower ?? 0),
         loadW: Number(it.consumptionPower ?? 0),
-        batteryW: Number(it.batteryPower ?? 0),
+        batteryW: -Number(it.batteryPower ?? 0),
+        gridW: Number(it.purchasePower ?? it.gridPower ?? it.wirePower ?? 0) || 0,
         soc: Number(it.batterySOC ?? 0),
       };
     });
@@ -492,7 +553,11 @@ export class DeyeCloudClient {
     let peakLoadW = 0;
     let peakLoadTime: string | null = null;
     let peakPvW = 0;
-    for (const p of points) {
+    let gridPeakW = 0;
+    let gridPeakTime: string | null = null;
+    let gridImportKwh = 0;
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
       if (p.loadW > peakLoadW || (peakLoadTime === null && points.length > 0)) {
         peakLoadW = p.loadW;
         peakLoadTime = p.time;
@@ -500,12 +565,129 @@ export class DeyeCloudClient {
       if (p.pvW > peakPvW) {
         peakPvW = p.pvW;
       }
+      if (p.gridW > gridPeakW) {
+        gridPeakW = p.gridW;
+        gridPeakTime = p.time;
+      }
+      const next = points[i + 1];
+      const dtH = next
+        ? Math.min((next.timestamp - p.timestamp) / 3_600_000, 0.5)
+        : 5 / 60;
+      gridImportKwh += (Math.max(0, p.gridW) * dtH) / 1000;
     }
     const avgLoadW = points.length
       ? Math.round(points.reduce((a, b) => a + b.loadW, 0) / points.length)
       : 0;
 
-    const result = { date: dateStr, peakLoadW, peakLoadTime, peakPvW, avgLoadW, points };
+    const result = {
+      date: dateStr,
+      peakLoadW,
+      peakLoadTime,
+      peakPvW,
+      avgLoadW,
+      gridPeakW,
+      gridPeakTime,
+      gridImportKwh: Number(gridImportKwh.toFixed(2)),
+      gridExportKwh: 0,
+      points,
+    };
+    this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 600_000 });
+    return result;
+  }
+
+  public async getPlnUsage(stationId: number, year: number, month: number) {
+    const cacheKey = `pln:${stationId}:${year}:${month}`;
+    const hit = this.reportCache.get(cacheKey);
+    if (hit && Date.now() < hit.expiresAt) {
+      return hit.data;
+    }
+
+    type HistoryItem = {
+      year: number;
+      month: number;
+      day: number;
+      generationValue?: number | null;
+      consumptionValue?: number | null;
+      gridValue?: number | null;
+      purchaseValue?: number | null;
+    };
+
+    const mm = String(month).padStart(2, '0');
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+    const [dailyRes, monthlyRes] = await Promise.all([
+      this.post<{ stationDataItems?: HistoryItem[] }>('station/history', {
+        stationId,
+        granularity: 2,
+        startAt: `${year}-${mm}-01`,
+        endAt: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
+      }),
+      this.post<{ stationDataItems?: HistoryItem[] }>('station/history', {
+        stationId,
+        granularity: 3,
+        startAt: `${year}-01`,
+        endAt: `${year}-12`,
+      }),
+    ]);
+
+    const r2 = (n: number) => Number(n.toFixed(2));
+    const mapItem = (it: HistoryItem) => ({
+      year: Number(it.year),
+      month: Number(it.month),
+      day: Number(it.day),
+      productionKwh: r2(Number(it.generationValue ?? 0)),
+      consumptionKwh: r2(Number(it.consumptionValue ?? 0)),
+      importKwh: r2(Number(it.purchaseValue ?? 0)),
+      exportKwh: r2(Number(it.gridValue ?? 0)),
+    });
+
+    const dailyItems = (dailyRes.stationDataItems ?? [])
+      .map(mapItem)
+      .sort((a, b) => a.day - b.day);
+    const monthlyItems = (monthlyRes.stationDataItems ?? [])
+      .map(mapItem)
+      .sort((a, b) => a.month - b.month);
+
+    const sum = (rows: Array<ReturnType<typeof mapItem>>) => ({
+      productionKwh: r2(rows.reduce((a, r) => a + r.productionKwh, 0)),
+      consumptionKwh: r2(rows.reduce((a, r) => a + r.consumptionKwh, 0)),
+      importKwh: r2(rows.reduce((a, r) => a + r.importKwh, 0)),
+      exportKwh: r2(rows.reduce((a, r) => a + r.exportKwh, 0)),
+    });
+
+    const dailyRows = dailyItems.map((it) => ({
+      date: `${it.year}-${String(it.month).padStart(2, '0')}-${String(it.day).padStart(2, '0')}`,
+      label: String(it.day).padStart(2, '0'),
+      day: it.day,
+      importKwh: it.importKwh,
+      exportKwh: it.exportKwh,
+      consumptionKwh: it.consumptionKwh,
+      productionKwh: it.productionKwh,
+    }));
+
+    const monthlyRows = monthlyItems.map((it) => ({
+      month: it.month,
+      label: String(it.month).padStart(2, '0'),
+      importKwh: it.importKwh,
+      exportKwh: it.exportKwh,
+      consumptionKwh: it.consumptionKwh,
+      productionKwh: it.productionKwh,
+    }));
+
+    const result = {
+      year,
+      month,
+      generatedAt: new Date().toISOString(),
+      daily: {
+        rows: dailyRows,
+        totals: sum(dailyItems),
+      },
+      monthly: {
+        rows: monthlyRows,
+        totals: sum(monthlyItems),
+      },
+    };
+
     this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 600_000 });
     return result;
   }
@@ -579,6 +761,8 @@ export class DeyeCloudClient {
       dischargeKwh: number;
       gridExportKwh: number;
       gridImportKwh: number;
+      gridPeakW: number | null;
+      gridPeakTime: string | null;
       fullPowerHours: number;
     }> = [];
 
@@ -602,6 +786,8 @@ export class DeyeCloudClient {
           let peakLoadW: number | null = null;
           let peakLoadTime: string | null = null;
           let peakPvW: number | null = null;
+          let gridPeakW: number | null = null;
+          let gridPeakTime: string | null = null;
           let peakSource: 'actual_intraday' | 'unavailable' = 'unavailable';
 
           if (period === 'daily') {
@@ -612,6 +798,8 @@ export class DeyeCloudClient {
                 peakLoadTime = intra.peakLoadTime;
                 peakPvW = intra.peakPvW;
                 peakSource = 'actual_intraday';
+                gridPeakW = intra.gridPeakW > 0 ? intra.gridPeakW : null;
+                gridPeakTime = intra.gridPeakTime;
               }
             } catch {
               // Keep unavailable instead of fabricating an average
@@ -658,6 +846,8 @@ export class DeyeCloudClient {
             dischargeKwh: Number(dischargeKwh.toFixed(2)),
             gridExportKwh: Number(gridExportKwh.toFixed(2)),
             gridImportKwh: Number(gridImportKwh.toFixed(2)),
+            gridPeakW,
+            gridPeakTime,
             fullPowerHours: Number(fullPowerHours.toFixed(2)),
           };
         })
@@ -681,6 +871,8 @@ export class DeyeCloudClient {
       consumptionKwh: Number(rows.reduce((a, r) => a + r.consumptionKwh, 0).toFixed(2)),
       chargeKwh: Number(rows.reduce((a, r) => a + r.chargeKwh, 0).toFixed(2)),
       dischargeKwh: Number(rows.reduce((a, r) => a + r.dischargeKwh, 0).toFixed(2)),
+      gridImportKwh: Number(rows.reduce((a, r) => a + r.gridImportKwh, 0).toFixed(2)),
+      gridExportKwh: Number(rows.reduce((a, r) => a + r.gridExportKwh, 0).toFixed(2)),
       maxPeakLoadW,
       maxPeakLoadDate,
       maxPeakLoadTime,
@@ -702,4 +894,96 @@ export class DeyeCloudClient {
     this.reportCache.set(cacheKey, { data: result, expiresAt: Date.now() + 600_000 });
     return result;
   }
+
+  // --- Alert & Fault log (DeyeCloud device/station alertList) ---
+
+  private async fetchAlertChunks<T>(
+    endpoint: string,
+    buildBody: (startTs: number, endTs: number) => Record<string, unknown>,
+    maxWindowDays: number,
+    days: number,
+    pickItems: (res: T) => Array<Record<string, unknown>>
+  ): Promise<Array<Record<string, unknown>>> {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const totalSec = days * 86_400;
+    const chunkSec = maxWindowDays * 86_400;
+    const items: Array<Record<string, unknown>> = [];
+    // Deye membatasi durasi per request (device: 30 hari, station: 180 hari),
+    // jadi jendela panjang dipecah menjadi beberapa request berurutan.
+    for (let offset = 0; offset < totalSec; offset += chunkSec) {
+      const endTs = nowSec - offset;
+      const startTs = Math.max(nowSec - totalSec, endTs - chunkSec);
+      const res = await this.post<T>(endpoint, buildBody(startTs, endTs));
+      items.push(...pickItems(res));
+      if (endTs - startTs < chunkSec) break;
+    }
+    return items;
+  }
+
+  public async getStationAlerts(stationId: number, days: number) {
+    return this.fetchAlertChunks(
+      'station/alertList',
+      (startTimestamp, endTimestamp) => ({ stationId, startTimestamp, endTimestamp, page: 1, size: 200 }),
+      180,
+      days,
+      (res: { stationAlertItems?: Array<Record<string, unknown>> }) => res.stationAlertItems ?? []
+    );
+  }
+
+  public async getDeviceAlerts(deviceSn: string, days: number) {
+    return this.fetchAlertChunks(
+      'device/alertList',
+      (startTimestamp, endTimestamp) => ({
+        deviceSn,
+        deviceType: 'INVERTER',
+        startTimestamp,
+        endTimestamp,
+        page: 1,
+        size: 100,
+        language: 'id',
+      }),
+      30,
+      days,
+      (res: { alertList?: Array<Record<string, unknown>> }) => res.alertList ?? []
+    );
+  }
 }
+
+export interface DeviceAlertItem {
+  alertId: string | null;
+  alertName: string;
+  alertCode: string | null;
+  protocolName: string | null;
+  level: number; // 0 Notice, 1 Warning, 2 Failure
+  status: number; // 1 Open, 0 Closed
+  impact: number | null;
+  alertStartTime: number; // unix seconds
+  alertEndTime: number | null; // unix seconds
+  deviceSn: string | null;
+  deviceType: string | null;
+  description: string | null;
+  reason: string | null;
+  solution: string | null;
+  source: 'station' | 'device';
+}
+
+export const normalizeAlert = (
+  raw: Record<string, unknown>,
+  source: 'station' | 'device'
+): DeviceAlertItem => ({
+  alertId: typeof raw.alertId === 'string' ? raw.alertId : null,
+  alertName: String(raw.alertName ?? 'Alert'),
+  alertCode: typeof raw.alertCode === 'string' ? raw.alertCode : null,
+  protocolName: typeof raw.protocolName === 'string' ? raw.protocolName : null,
+  level: Number(raw.level ?? 0),
+  status: Number(raw.status ?? 0),
+  impact: raw.impact === null || raw.impact === undefined ? null : Number(raw.impact),
+  alertStartTime: Number(raw.alertStartTime ?? 0),
+  alertEndTime: raw.alertEndTime ? Number(raw.alertEndTime) : null,
+  deviceSn: typeof raw.deviceSn === 'string' ? raw.deviceSn : null,
+  deviceType: typeof raw.deviceType === 'string' ? raw.deviceType : null,
+  description: typeof raw.description === 'string' ? raw.description : null,
+  reason: typeof raw.reason === 'string' ? raw.reason : null,
+  solution: typeof raw.solution === 'string' ? raw.solution : null,
+  source,
+});

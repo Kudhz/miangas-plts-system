@@ -15,9 +15,11 @@ import { AppearancePicker } from './components/AppearancePicker';
 import { DashboardSkeleton } from './components/Skeleton';
 import { LoginPage } from './components/LoginPage';
 import { OverviewPage } from './components/OverviewPage';
+import { PlnPage } from './components/PlnPage';
 import { GridMapPage } from './components/GridMapPage';
 import { ReportsPage } from './components/ReportsPage';
 import { DiagnosticsPage } from './components/DiagnosticsPage';
+import { AlertsPage } from './components/AlertsPage';
 import { ControlPage } from './components/ControlPage';
 import { CrmPage } from './components/CrmPage';
 import { SystemPage } from './components/SystemPage';
@@ -134,8 +136,12 @@ export function App() {
     if (!q) return;
     if (q.includes('grid') || q.includes('map') || q.includes('topologi') || q.includes('cos') || q.includes('mdp') || q.includes('gedung')) {
       setPage('gridmap');
+    } else if (q.includes('pln') || q.includes('hemat') || q.includes('tarif') || q.includes('tagihan')) {
+      setPage('pln');
     } else if (q.includes('export') || q.includes('laporan') || q.includes('puncak') || q.includes('bulan')) {
       setPage('reports');
+    } else if (q.includes('alert') || q.includes('fault') || q.includes('alarm') || q.includes('gagal') || q.includes('error')) {
+      setPage('alerts');
     } else if (q.includes('fasa') || q.includes('bms') || q.includes('pv') || q.includes('tegangan')) {
       setPage('diagnostics');
     } else if (isAdmin && (q.includes('control') || q.includes('setting') || q.includes('tou') || q.includes('mode'))) {
@@ -347,9 +353,11 @@ export function App() {
               {page === 'overview' && overview && (
                 <OverviewPage data={overview} theme={theme} onNavigate={setPage} />
               )}
+              {page === 'pln' && <PlnPage theme={theme} />}
               {page === 'gridmap' && <GridMapPage overview={overview} isAdmin={isAdmin} />}
               {page === 'reports' && <ReportsPage theme={theme} />}
               {page === 'diagnostics' && overview && <DiagnosticsPage data={overview} />}
+              {page === 'alerts' && <AlertsPage />}
               {page === 'control' &&
                 (isAdmin ? (
                   <ControlPage inverterSn={overview?.inverterSn ?? null} />

@@ -665,9 +665,9 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
       const res = await api.updateGridMap(savedActiveMap.id, { data: nextPayload });
       setMaps((prev) => prev.map((m) => (m.id === res.map.id ? res.map : m)));
       setSwitchPreview({});
-      setNotice('Posisi switch COS berhasil disimpan sebagai status aktif.');
+      setNotice('Posisi saklar pemilih berhasil disimpan sebagai status aktif.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan posisi COS');
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan posisi saklar');
     } finally {
       setSaving(false);
     }
@@ -739,7 +739,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
     setSelected({ type: 'edge', id });
   };
 
-  // Toggle COS switch preview in View Mode (non-destructive visual simulation)
+  // Toggle switch preview in View Mode (non-destructive visual simulation)
   const [switchPreview, setSwitchPreview] = useState<Record<string, string>>({});
   useEffect(() => {
     setSwitchPreview({});
@@ -1952,7 +1952,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                             </div>
                           )}
 
-                          {/* Switch Positions (COS 1 / COS 2) — Interactive ON/OFF selector */}
+                          {/* Switch Positions (Saklar Pemilih) — Interactive ON/OFF selector */}
                           {node.kind === 'switch' && node.switchPositions && (
                             <div
                               className="mt-2 rounded-lg p-1.5 space-y-1 border"
@@ -1986,7 +1986,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                                       color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
                                       fontWeight: isActive ? 700 : 500,
                                     }}
-                                    title="Klik untuk mengaktifkan posisi COS ini"
+                                    title="Klik untuk mengaktifkan posisi saklar ini"
                                   >
                                     <span className="truncate">
                                       {pos.key} — {pos.label}
@@ -2098,7 +2098,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
             </div>
           </div>
 
-          {/* COS Switch Simulation Bar + Selected Node Quick Footer in View Mode */}
+          {/* Switch Simulation Bar + Selected Node Quick Footer in View Mode */}
           {!editMode && (Object.keys(switchPreview).length > 0 || selectedNode) && (
             <div
               className="px-4 py-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
@@ -2110,7 +2110,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
               <div className="flex flex-wrap items-center gap-2">
                 {Object.keys(switchPreview).length > 0 ? (
                   <span className="font-semibold" style={{ color: 'var(--c-warning-text)' }}>
-                    Posisi COS diubah (simulasi aliran aktif).
+                    Posisi saklar pemilih diubah (simulasi aliran aktif).
                   </span>
                 ) : selectedNode ? (
                   <>
@@ -2135,7 +2135,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                         className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white cursor-pointer disabled:opacity-60"
                         style={{ backgroundColor: 'var(--c-success)' }}
                       >
-                        {saving ? 'Menyimpan...' : 'Simpan Posisi COS'}
+                        {saving ? 'Menyimpan...' : 'Simpan Posisi Saklar'}
                       </button>
                     )}
                     <button
@@ -2147,7 +2147,7 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                         color: 'var(--text-secondary)',
                       }}
                     >
-                      Reset COS
+                      Reset Saklar
                     </button>
                   </>
                 )}
@@ -2443,12 +2443,12 @@ export const GridMapPage: React.FC<GridMapPageProps> = ({ overview, isAdmin }) =
                   ))}
                 </div>
 
-                {/* Switch / COS positions editor */}
+                {/* Switch / selector positions editor */}
                 {selectedNode.kind === 'switch' && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <label className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                        Posisi Switch COS (pilih mana yang ON)
+                        Posisi Saklar Pemilih (pilih mana yang ON)
                       </label>
                       <button
                         type="button"

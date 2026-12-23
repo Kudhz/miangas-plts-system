@@ -1,8 +1,10 @@
 export type NavPage =
   | 'overview'
+  | 'pln'
   | 'gridmap'
   | 'reports'
   | 'diagnostics'
+  | 'alerts'
   | 'control'
   | 'crm'
   | 'system'
@@ -44,6 +46,8 @@ export interface EnergyReportRow {
   dischargeKwh: number;
   gridExportKwh: number;
   gridImportKwh: number;
+  gridPeakW: number | null;
+  gridPeakTime?: string | null;
   fullPowerHours: number;
 }
 
@@ -58,6 +62,8 @@ export interface EnergyReportResponse {
     consumptionKwh: number;
     chargeKwh: number;
     dischargeKwh: number;
+    gridImportKwh: number;
+    gridExportKwh: number;
     maxPeakLoadW: number | null;
     maxPeakLoadDate?: string | null;
     maxPeakLoadTime?: string | null;
@@ -72,14 +78,105 @@ export interface IntradayResponse {
   peakLoadTime?: string | null;
   peakPvW: number;
   avgLoadW: number;
+  gridPeakW?: number;
+  gridPeakTime?: string | null;
+  gridImportKwh?: number;
+  gridExportKwh?: number;
   points: Array<{
     time: string;
     timestamp: number;
     pvW: number;
     loadW: number;
     batteryW: number;
+    gridW?: number;
     soc: number;
   }>;
+}
+
+export interface PlnUsageRow {
+  label: string;
+  importKwh: number;
+  exportKwh: number;
+  consumptionKwh: number;
+  productionKwh: number;
+}
+
+export interface PlnDailyUsageRow extends PlnUsageRow {
+  date: string;
+  day: number;
+}
+
+export interface PlnMonthlyUsageRow extends PlnUsageRow {
+  month: number;
+}
+
+export interface PlnUsageTotals {
+  productionKwh: number;
+  consumptionKwh: number;
+  importKwh: number;
+  exportKwh: number;
+}
+
+export interface PlnResponse {
+  fetchedAt: number;
+  station: OverviewResponse['station'];
+  live: {
+    updatedAt: number | null;
+    grid: OverviewResponse['grid'];
+    summary: OverviewResponse['summary'];
+    system: {
+      gridRelayStatus: string;
+      frequencyHz: number;
+    };
+  };
+  usage: {
+    year: number;
+    month: number;
+    generatedAt: string;
+    daily: {
+      rows: PlnDailyUsageRow[];
+      totals: PlnUsageTotals;
+    };
+    monthly: {
+      rows: PlnMonthlyUsageRow[];
+      totals: PlnUsageTotals;
+    };
+  };
+}
+
+export interface AlertItem {
+  alertId: string | null;
+  alertName: string;
+  alertCode: string | null;
+  protocolName: string | null;
+  level: number; // 0 Notice, 1 Warning, 2 Failure
+  status: number; // 1 Open, 0 Closed
+  impact: number | null;
+  alertStartTime: number; // unix seconds
+  alertEndTime: number | null; // unix seconds
+  deviceSn: string | null;
+  deviceType: string | null;
+  description: string | null;
+  reason: string | null;
+  solution: string | null;
+  source: 'station' | 'device';
+}
+
+export interface AlertsResponse {
+  ok: boolean;
+  fetchedAt: number;
+  windowDays: number;
+  station: { id: number; name: string | null };
+  inverterSn: string | null;
+  summary: {
+    total: number;
+    open: number;
+    closed: number;
+    failure: number;
+    warning: number;
+    notice: number;
+  };
+  alerts: AlertItem[];
 }
 
 export interface TelemetryPoint {
@@ -151,6 +248,24 @@ export interface OverviewResponse {
     genVoltageV: number;
     genPowerW: number;
   }>;
+  grid: {
+    phases: Array<{
+      phase: 'L1 (R)' | 'L2 (S)' | 'L3 (T)';
+      voltageV: number;
+      currentA: number;
+      powerW: number;
+    }>;
+    totalPowerW: number;
+    frequencyHz: number;
+    powerFactor: number;
+    reactivePowerVar: number;
+    relayStatus: string;
+    status: string;
+    dailyImportKwh: number;
+    totalImportKwh: number;
+    dailyExportKwh: number;
+    totalExportKwh: number;
+  };
   battery: {
     soc: number;
     bmsSoc: number;

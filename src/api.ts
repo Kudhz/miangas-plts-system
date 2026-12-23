@@ -1,4 +1,5 @@
 import type {
+  AlertsResponse,
   ApiStatusResponse,
   ControlAuditLog,
   EnergyReportResponse,
@@ -8,6 +9,7 @@ import type {
   InverterConfigResponse,
   MaintenanceTicket,
   OverviewResponse,
+  PlnResponse,
   SiteContact,
   UserProfile,
   UserRole,
@@ -221,6 +223,15 @@ export const api = {
     request<IntradayResponse>(
       `/api/reports/intraday${date ? `?date=${encodeURIComponent(date)}` : ''}`
     ),
+  getPlnData: (year?: number, month?: number) => {
+    const params = new URLSearchParams();
+    if (year) params.set('year', String(year));
+    if (month) params.set('month', String(month));
+    const qs = params.toString();
+    return request<PlnResponse>(`/api/pln${qs ? `?${qs}` : ''}`);
+  },
+  getAlerts: (days = 30) =>
+    request<AlertsResponse>(`/api/alerts?days=${encodeURIComponent(String(days))}`),
   getExportUrl: (
     period: 'daily' | 'monthly',
     format: 'csv' | 'json',

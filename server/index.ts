@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import cors from 'cors';
 import path from 'path';
-import { DeyeCloudClient } from './deyeClient.js';
+import { DeyeCloudClient, normalizeAlert } from './deyeClient.js';
 import { CrmStore } from './crmStore.js';
 import { GridMapStore } from './gridMapStore.js';
 import { UserStore, isSupabaseEnabled } from './userStore.js';
@@ -381,6 +381,8 @@ app.use('/api/control', requireAuth, requireAdmin);
 app.use('/api/crm', requireAuth, requireAdmin);
 app.use('/api/reports', requireAuth);
 app.use('/api/grid-maps', requireAuth);
+app.use('/api/pln', requireAuth);
+app.use('/api/alerts', requireAuth);
 
 // Live Overview & Telemetry
 app.get('/api/overview', async (req, res) => {
@@ -702,6 +704,47 @@ app.post('/api/grid-maps/:id/reset', requireAdmin, async (req, res) => {
   }
 });
 
+// PLN Grid Data + Daily/Monthly Grid Usage
+app.get('/api/pln', async (req, res) => {
+  try {
+    const overview = await deye.getOverview(false);
+    const stationId = overview.station?.id;
+    if (!stationId) {
+      res.status(404).json({ ok: false, error: 'Station tidak ditemukan' });
+      return;
+    }
+    const now = new Date();
+    const yearRaw = Number(req.query.year ?? now.getUTCFullYear());
+    const monthRaw = Number(req.query.month ?? now.getUTCMonth() + 1);
+    const year = Number.isFinite(yearRaw) && yearRaw >= 2000 && yearRaw <= 2100
+      ? Math.trunc(yearRaw)
+      : now.getUTCFullYear();
+    const month = Number.isFinite(monthRaw) && monthRaw >= 1 && monthRaw <= 12
+      ? Math.trunc(monthRaw)
+      : now.getUTCMonth() + 1;
+    const usage = await deye.getPlnUsage(stationId, year, month);
+    res.json({
+      fetchedAt: Date.now(),
+      station: overview.station,
+      live: {
+        updatedAt: overview.station?.lastUpdateTime ?? null,
+        grid: overview.grid,
+        summary: overview.summary,
+        system: {
+          gridRelayStatus: overview.system.gridRelayStatus,
+          frequencyHz: overview.system.frequencyHz,
+        },
+      },
+      usage,
+    });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal memuat data PLN',
+    });
+  }
+});
+
 // Energy Reports (Daily & Monthly + Peak Load)
 app.get('/api/reports/energy', async (req, res) => {
   try {
@@ -748,6 +791,57 @@ app.get('/api/reports/intraday', async (req, res) => {
   }
 });
 
+// Alert & Fault log dari DeyeCloud (device/alertList + station/alertList)
+app.get('/api/alerts', async (req, res) => {
+  try {
+    const overview = await deye.getOverview(false);
+    const stationId = overview.station?.id;
+    const inverterSn = overview.inverterSn;
+    if (!stationId) {
+      res.status(404).json({ ok: false, error: 'Station tidak ditemukan' });
+      return;
+    }
+    const daysRaw = Number(req.query.days ?? 30);
+    const days = Number.isFinite(daysRaw) && daysRaw >= 1 && daysRaw <= 180
+      ? Math.trunc(daysRaw)
+      : 30;
+
+    const [stationRaw, deviceRaw] = await Promise.all([
+      deye.getStationAlerts(stationId, days),
+      inverterSn ? deye.getDeviceAlerts(inverterSn, days) : Promise.resolve([]),
+    ]);
+
+    const alerts = [
+      ...stationRaw.map((a) => normalizeAlert(a, 'station' as const)),
+      ...deviceRaw.map((a) => normalizeAlert(a, 'device' as const)),
+    ]
+      .filter((a) => a.alertStartTime > 0)
+      .sort((a, b) => b.alertStartTime - a.alertStartTime);
+
+    res.json({
+      ok: true,
+      fetchedAt: Date.now(),
+      windowDays: days,
+      station: { id: stationId, name: overview.station?.name ?? null },
+      inverterSn,
+      summary: {
+        total: alerts.length,
+        open: alerts.filter((a) => a.status === 1).length,
+        closed: alerts.filter((a) => a.status !== 1).length,
+        failure: alerts.filter((a) => a.level === 2).length,
+        warning: alerts.filter((a) => a.level === 1).length,
+        notice: alerts.filter((a) => a.level === 0).length,
+      },
+      alerts,
+    });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal memuat log alert/fault',
+    });
+  }
+});
+
 // Export CSV / JSON Download
 app.get('/api/reports/export', async (req, res) => {
   try {
@@ -774,6 +868,8 @@ app.get('/api/reports/export', async (req, res) => {
         peakSource: string;
         chargeKwh: number;
         dischargeKwh: number;
+        gridImportKwh: number;
+        gridExportKwh: number;
         fullPowerHours: number;
       }>;
       totals: Record<string, unknown>;
@@ -796,6 +892,8 @@ app.get('/api/reports/export', async (req, res) => {
       'Waktu Puncak',
       'Charge Baterai (kWh)',
       'Discharge Baterai (kWh)',
+      'Impor PLN (kWh)',
+      'Ekspor ke PLN (kWh)',
       'Full Power Hours (h)',
     ].join(',');
 
@@ -808,6 +906,8 @@ app.get('/api/reports/export', async (req, res) => {
         r.peakLoadTime ?? '-',
         r.chargeKwh,
         r.dischargeKwh,
+        r.gridImportKwh,
+        r.gridExportKwh,
         r.fullPowerHours,
       ].join(',')
     );
