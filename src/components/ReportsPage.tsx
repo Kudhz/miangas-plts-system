@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -34,38 +34,64 @@ const MONTHS = [
   'Desember',
 ];
 
+const getLocalDateStr = (d: Date) => {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
   const now = new Date();
   const [period, setPeriod] = useState<'daily' | 'monthly'>('monthly');
-  const [year, setYear] = useState(now.getUTCFullYear());
-  const [month, setMonth] = useState(now.getUTCMonth() + 1);
-  const [intradayDate, setIntradayDate] = useState(now.toISOString().slice(0, 10));
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [intradayDate, setIntradayDate] = useState(() => getLocalDateStr(now));
 
   const [report, setReport] = useState<EnergyReportResponse | null>(null);
   const [intraday, setIntraday] = useState<IntradayResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const reportReqIdRef = useRef(0);
+  const intradayReqIdRef = useRef(0);
+
   const loadReport = useCallback(async () => {
+    const reqId = ++reportReqIdRef.current;
     setLoading(true);
     setError(null);
     try {
-      const [rep, intra] = await Promise.all([
-        api.getEnergyReport(period, year, period === 'daily' ? month : undefined),
-        api.getIntraday(intradayDate),
-      ]);
+      const rep = await api.getEnergyReport(period, year, period === 'daily' ? month : undefined);
+      if (reqId !== reportReqIdRef.current) return;
       setReport(rep);
-      setIntraday(intra);
     } catch (err) {
+      if (reqId !== reportReqIdRef.current) return;
       setError(err instanceof Error ? err.message : 'Gagal memuat laporan energi');
     } finally {
-      setLoading(false);
+      if (reqId === reportReqIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [period, year, month, intradayDate]);
+  }, [period, year, month]);
+
+  const loadIntraday = useCallback(async () => {
+    const reqId = ++intradayReqIdRef.current;
+    try {
+      const intra = await api.getIntraday(intradayDate);
+      if (reqId !== intradayReqIdRef.current) return;
+      setIntraday(intra);
+    } catch {
+      // keep previous intraday data if date has no points or fails transiently
+    }
+  }, [intradayDate]);
 
   useEffect(() => {
     loadReport();
   }, [loadReport]);
+
+  useEffect(() => {
+    loadIntraday();
+  }, [loadIntraday]);
 
   const tooltipBg = theme === 'dark' ? '#1C252E' : '#FFFFFF';
   const tooltipBorder = theme === 'dark' ? 'rgba(145,158,171,0.24)' : '#E5E7EB';
@@ -188,7 +214,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
               onChange={(v) => setYear(Number(v))}
               mono
               className="w-28 text-xs"
-              options={[now.getUTCFullYear() - 1, now.getUTCFullYear()].map((y) => ({
+              options={[now.getFullYear() - 1, now.getFullYear()].map((y) => ({
                 value: String(y),
                 label: String(y),
               }))}
@@ -248,7 +274,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
             </div>
             <div className="mt-2 sm:mt-2.5 flex items-center gap-1.5 text-[10px] sm:text-[11px]">
               <span className="px-1.5 sm:px-2 py-0.5 rounded-md font-bold" style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}>
-                Avg {report.totals.avgDailyKwh} kWh
+                Avg {report.totals.avgDailyKwh} kWh/{period === 'monthly' ? 'bln' : 'hari'}
               </span>
             </div>
           </div>

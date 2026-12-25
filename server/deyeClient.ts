@@ -529,15 +529,20 @@ export class DeyeCloudClient {
       endAt: nextDate,
     });
 
-    const items = res.stationDataItems ?? [];
+    const items = (res.stationDataItems ?? []).slice().sort(
+      (a, b) => (a.timeStamp ?? 0) - (b.timeStamp ?? 0)
+    );
     const points = items.map((it) => {
       const ts = (it.timeStamp ?? 0) * 1000;
       const label = ts
-        ? new Date(ts).toLocaleTimeString('id-ID', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-          })
+        ? new Date(ts)
+            .toLocaleTimeString('id-ID', {
+              timeZone: 'Asia/Makassar',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            })
+            .replace('.', ':')
         : '-';
       return {
         time: label,
@@ -699,7 +704,10 @@ export class DeyeCloudClient {
     month?: number
   ) {
     const m = month ?? new Date().getUTCMonth() + 1;
-    const cacheKey = `report:${stationId}:${period}:${year}:${m}`;
+    const cacheKey =
+      period === 'daily'
+        ? `report:${stationId}:daily:${year}:${m}`
+        : `report:${stationId}:monthly:${year}`;
     const hit = this.reportCache.get(cacheKey);
     if (hit && Date.now() < hit.expiresAt) {
       return hit.data;
@@ -743,7 +751,22 @@ export class DeyeCloudClient {
       }>;
     }>('station/history', body);
 
-    const rawItems = res.stationDataItems ?? [];
+    // DeyeCloud station/history (terutama granularity=3/bulanan) tidak menjamin urutan kronologis.
+    // Filter item valid, hilangkan duplikat periode, lalu urutkan naik (year -> month -> day).
+    const dedupMap = new Map<string, NonNullable<typeof res.stationDataItems>[number]>();
+    for (const it of res.stationDataItems ?? []) {
+      const iy = Number(it.year);
+      const im = Number(it.month);
+      const id = Number(it.day);
+      if (!Number.isFinite(iy) || iy !== year) continue;
+      if (!Number.isFinite(im) || im < 1 || im > 12) continue;
+      if (period === 'daily' && (!Number.isFinite(id) || im !== m || id < 1 || id > 31)) continue;
+      const key = period === 'daily' ? `${iy}-${im}-${id}` : `${iy}-${im}`;
+      dedupMap.set(key, { ...it, year: iy, month: im, day: id });
+    }
+    const rawItems = Array.from(dedupMap.values()).sort(
+      (a, b) => a.year - b.year || a.month - b.month || a.day - b.day
+    );
 
     // Fetch actual peak load (MAX W) from 5-min intraday data in controlled batches (never average!)
     const rows: Array<{
@@ -766,7 +789,7 @@ export class DeyeCloudClient {
       fullPowerHours: number;
     }> = [];
 
-    const BATCH_SIZE = 6;
+    const BATCH_SIZE = 8;
     for (let start = 0; start < rawItems.length; start += BATCH_SIZE) {
       const slice = rawItems.slice(start, start + BATCH_SIZE);
       const batchRows = await Promise.all(
@@ -822,7 +845,7 @@ export class DeyeCloudClient {
               if (dailyRep.totals.maxPeakLoadW !== null) {
                 peakLoadW = dailyRep.totals.maxPeakLoadW;
                 peakLoadTime = dailyRep.totals.maxPeakLoadDate
-                  ? `${dailyRep.totals.maxPeakLoadDate.slice(8)} ${dailyRep.totals.maxPeakLoadTime ?? ''}`.trim()
+                  ? `Tgl ${dailyRep.totals.maxPeakLoadDate.slice(8)}${dailyRep.totals.maxPeakLoadTime ? ` · ${dailyRep.totals.maxPeakLoadTime}` : ''}`
                   : dailyRep.totals.maxPeakLoadTime ?? null;
                 peakSource = 'actual_intraday';
               }
