@@ -10,10 +10,41 @@ import {
   AreaChart,
   Area,
 } from 'recharts';
-import { Download, FileJson, Printer, Calendar, TrendingUp, Zap, Sun, Battery, PlugZap } from 'lucide-react';
+import {
+  Download,
+  FileJson,
+  Printer,
+  Calendar,
+  TrendingUp,
+  Zap,
+  Sun,
+  Battery,
+  PlugZap,
+  AlertCircle,
+} from 'lucide-react';
 import { api } from '../api';
-import { CustomSelect } from './CustomSelect';
 import type { EnergyReportResponse, IntradayResponse, ThemeMode } from '../types';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 interface ReportsPageProps {
   theme: ThemeMode;
@@ -81,7 +112,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
       if (reqId !== intradayReqIdRef.current) return;
       setIntraday(intra);
     } catch {
-      // keep previous intraday data if date has no points or fails transiently
+      // keep previous intraday data
     }
   }, [intradayDate]);
 
@@ -93,453 +124,338 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ theme }) => {
     loadIntraday();
   }, [loadIntraday]);
 
-  const tooltipBg = theme === 'dark' ? '#1C252E' : '#FFFFFF';
-  const tooltipBorder = theme === 'dark' ? 'rgba(145,158,171,0.24)' : '#E5E7EB';
-  const tooltipText = theme === 'dark' ? '#FFFFFF' : '#1C252E';
+  const gridStroke = theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+  const axisColor = theme === 'dark' ? '#a1a1aa' : '#71717a';
 
   const csvUrl = api.getExportUrl(period, 'csv', year, period === 'daily' ? month : undefined);
   const jsonUrl = api.getExportUrl(period, 'json', year, period === 'daily' ? month : undefined);
 
   return (
     <div className="space-y-6">
-      {/* Adaptive Analysis Hero Banner */}
-      <section
-        className="rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border transition-colors"
-        style={{
-          backgroundColor: 'var(--bg-hero)',
-          borderColor: 'var(--bg-hero-border)',
-        }}
-      >
-        <div className="space-y-1.5">
-          <div
-            className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide"
-            style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}
-          >
-            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--c-primary)' }} />
-            <span>Miangas PLTS System • Laporan Energi</span>
-          </div>
-          <h1
-            className="text-xl sm:text-2xl font-bold tracking-tight"
-            style={{ color: 'var(--hero-title)' }}
-          >
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">
             {period === 'monthly'
-              ? `Laporan Bulanan Miangas PLTS — ${year}`
-              : `Laporan Harian Miangas PLTS — ${MONTHS[month - 1]} ${year}`}
+              ? `Laporan Bulanan — ${year}`
+              : `Laporan Harian — ${MONTHS[month - 1]} ${year}`}
           </h1>
-          <p className="text-xs sm:text-sm" style={{ color: 'var(--hero-text)' }}>
+          <p className="text-sm text-muted-foreground">
             Produksi PV, pemakaian beban, siklus baterai, dan beban puncak langsung dari DeyeCloud Open API.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <a
-            href={csvUrl}
-            download
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs transition-opacity hover:opacity-90"
-            style={{ backgroundColor: 'var(--c-primary)', color: 'var(--c-primary-fg)' }}
-          >
-            <Download className="h-4 w-4" />
-            Export CSV (Excel)
-          </a>
-          <a
-            href={jsonUrl}
-            download
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors"
-            style={{
-              backgroundColor: 'var(--bg-hero-card)',
-              borderColor: 'var(--bg-hero-card-border)',
-              color: 'var(--hero-title)',
-            }}
-          >
-            <FileJson className="h-4 w-4" />
-            JSON
-          </a>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer"
-            style={{
-              backgroundColor: 'var(--bg-hero-card)',
-              borderColor: 'var(--bg-hero-card-border)',
-              color: 'var(--hero-title)',
-            }}
-          >
-            <Printer className="h-4 w-4" />
-            PDF
-          </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button asChild size="sm">
+            <a href={csvUrl} download>
+              <Download className="size-4" />
+              <span>Export CSV</span>
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={jsonUrl} download>
+              <FileJson className="size-4" />
+              <span>JSON</span>
+            </a>
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer className="size-4" />
+            <span>PDF</span>
+          </Button>
         </div>
-      </section>
+      </div>
 
       {/* Filter Bar */}
-      <section className="scada-panel p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div
-            className="inline-flex p-1 rounded-xl border"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              borderColor: 'var(--border-hairline)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setPeriod('daily')}
-              className="px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
-              style={
-                period === 'daily'
-                  ? { backgroundColor: 'var(--c-primary)', color: '#FFFFFF' }
-                  : { color: 'var(--text-muted)' }
-              }
-            >
-              Per Hari
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriod('monthly')}
-              className="px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
-              style={
-                period === 'monthly'
-                  ? { backgroundColor: 'var(--c-primary)', color: '#FFFFFF' }
-                  : { color: 'var(--text-muted)' }
-              }
-            >
-              Per Bulan
-            </button>
+      <Card className="py-4">
+        <CardContent className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Tabs value={period} onValueChange={(v) => setPeriod(v as 'daily' | 'monthly')}>
+              <TabsList>
+                <TabsTrigger value="daily">Per Hari</TabsTrigger>
+                <TabsTrigger value="monthly">Per Bulan</TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            <div className="flex items-center gap-2">
+              <Calendar className="size-4 text-muted-foreground shrink-0" />
+              <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+                <SelectTrigger className="w-28 font-data">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[now.getFullYear() - 1, now.getFullYear()].map((y) => (
+                    <SelectItem key={y} value={String(y)} className="font-data">
+                      {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {period === 'daily' && (
+                <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
+                  <SelectTrigger className="w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MONTHS.map((mName, idx) => (
+                      <SelectItem key={mName} value={String(idx + 1)}>
+                        {mName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
-            <CustomSelect
-              ariaLabel="Pilih tahun"
-              value={String(year)}
-              onChange={(v) => setYear(Number(v))}
-              mono
-              className="w-28 text-xs"
-              options={[now.getFullYear() - 1, now.getFullYear()].map((y) => ({
-                value: String(y),
-                label: String(y),
-              }))}
-            />
-
-            {period === 'daily' && (
-              <CustomSelect
-                ariaLabel="Pilih bulan"
-                value={String(month)}
-                onChange={(v) => setMonth(Number(v))}
-                className="w-40 text-xs"
-                options={MONTHS.map((mName, idx) => ({
-                  value: String(idx + 1),
-                  label: mName,
-                }))}
-              />
-            )}
-          </div>
-        </div>
-
-        <span className="text-xs font-data" style={{ color: 'var(--text-muted)' }}>
-          {report ? `${report.rows.length} periode tercatat` : 'Memuat...'}
-        </span>
-      </section>
+          <span className="text-xs font-data text-muted-foreground">
+            {report ? `${report.rows.length} periode tercatat` : 'Memuat...'}
+          </span>
+        </CardContent>
+      </Card>
 
       {error && (
-        <div
-          className="rounded-xl p-4 text-sm font-medium border"
-          style={{
-            backgroundColor: 'var(--c-error-bg)',
-            borderColor: 'var(--accent-danger-border)',
-            color: 'var(--c-error)',
-          }}
-        >
-          {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
-      {/* 5 Summary Cards (Compact 2x2 on mobile, 5-col on desktop) */}
+      {/* 5 Summary Cards — 2-col on mobile, 5-col on desktop */}
       {report && (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-5">
-          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Total Produksi PV
-              </span>
-              <div
-                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}
-              >
-                <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
+          <Card className="py-5 gap-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-0">
+              <CardTitle className="text-xs font-medium text-muted-foreground">Total Produksi PV</CardTitle>
+              <Sun className="size-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent className="space-y-1.5">
+              <div className="text-xl font-bold font-data">
+                {report.totals.productionKwh.toLocaleString('id-ID')}{' '}
+                <span className="text-xs font-normal text-muted-foreground">kWh</span>
               </div>
-            </div>
-            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
-              {report.totals.productionKwh.toLocaleString('id-ID')}{' '}
-              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
-            </div>
-            <div className="mt-2 sm:mt-2.5 flex items-center gap-1.5 text-[10px] sm:text-[11px]">
-              <span className="px-1.5 sm:px-2 py-0.5 rounded-md font-bold" style={{ backgroundColor: 'var(--c-primary-bg)', color: 'var(--c-primary)' }}>
+              <Badge variant="secondary" className="font-data text-[11px]">
                 Avg {report.totals.avgDailyKwh} kWh/{period === 'monthly' ? 'bln' : 'hari'}
-              </span>
-            </div>
-          </div>
+              </Badge>
+            </CardContent>
+          </Card>
 
-          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Total Pemakaian
-              </span>
-              <div
-                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--c-info-bg)', color: 'var(--c-info)' }}
-              >
-                <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          <Card className="py-5 gap-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-0">
+              <CardTitle className="text-xs font-medium text-muted-foreground">Total Pemakaian</CardTitle>
+              <Zap className="size-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent className="space-y-1">
+              <div className="text-xl font-bold font-data">
+                {report.totals.consumptionKwh.toLocaleString('id-ID')}{' '}
+                <span className="text-xs font-normal text-muted-foreground">kWh</span>
               </div>
-            </div>
-            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
-              {report.totals.consumptionKwh.toLocaleString('id-ID')}{' '}
-              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
-            </div>
-            <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-              Periode terpilih
-            </div>
-          </div>
+              <p className="text-xs text-muted-foreground">Periode terpilih</p>
+            </CardContent>
+          </Card>
 
-          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Pemakaian PLN
-              </span>
-              <div
-                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}
-              >
-                <PlugZap className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          <Card className="py-5 gap-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-0">
+              <CardTitle className="text-xs font-medium text-muted-foreground">Pemakaian PLN</CardTitle>
+              <PlugZap className="size-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent className="space-y-1">
+              <div className="text-xl font-bold font-data">
+                {report.totals.gridImportKwh.toLocaleString('id-ID')}{' '}
+                <span className="text-xs font-normal text-muted-foreground">kWh</span>
               </div>
-            </div>
-            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
-              {report.totals.gridImportKwh.toLocaleString('id-ID')}{' '}
-              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
-            </div>
-            <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] font-data truncate" style={{ color: 'var(--text-muted)' }}>
-              Ekspor: {report.totals.gridExportKwh.toLocaleString('id-ID')} kWh
-            </div>
-          </div>
+              <p className="text-xs text-muted-foreground font-data">
+                Ekspor: {report.totals.gridExportKwh.toLocaleString('id-ID')} kWh
+              </p>
+            </CardContent>
+          </Card>
 
-          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Beban Puncak (Maks)
-              </span>
-              <div
-                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}
-              >
-                <TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          <Card className="py-5 gap-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-0">
+              <CardTitle className="text-xs font-medium text-muted-foreground">Beban Puncak (Maks)</CardTitle>
+              <TrendingUp className="size-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent className="space-y-1">
+              <div className="text-xl font-bold font-data">
+                {Math.max(report.totals.maxPeakLoadW ?? 0, intraday?.peakLoadW ?? 0).toLocaleString('id-ID')}{' '}
+                <span className="text-xs font-normal text-muted-foreground">W</span>
               </div>
-            </div>
-            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
-              {Math.max(report.totals.maxPeakLoadW ?? 0, intraday?.peakLoadW ?? 0).toLocaleString('id-ID')}{' '}
-              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>W</span>
-            </div>
-            <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] font-data truncate" style={{ color: 'var(--text-muted)' }}>
-              {report.totals.maxPeakLoadDate
-                ? `${report.totals.maxPeakLoadDate}${report.totals.maxPeakLoadTime ? ` · ${report.totals.maxPeakLoadTime}` : ''}`
-                : `Intraday: ${intraday?.peakLoadW ?? 0} W`}
-            </div>
-          </div>
+              <p className="text-xs text-muted-foreground font-data truncate">
+                {report.totals.maxPeakLoadDate
+                  ? `${report.totals.maxPeakLoadDate}${report.totals.maxPeakLoadTime ? ` · ${report.totals.maxPeakLoadTime}` : ''}`
+                  : `Intraday: ${intraday?.peakLoadW ?? 0} W`}
+              </p>
+            </CardContent>
+          </Card>
 
-          <div className="scada-panel p-3 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
-                Siklus Baterai
-              </span>
-              <div
-                className="h-7 w-7 sm:h-9 sm:w-9 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--c-secondary-bg)', color: 'var(--c-secondary)' }}
-              >
-                <Battery className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          <Card className="py-5 gap-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-0">
+              <CardTitle className="text-xs font-medium text-muted-foreground">Siklus Baterai</CardTitle>
+              <Battery className="size-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent className="space-y-1">
+              <div className="text-xl font-bold font-data">
+                {report.totals.chargeKwh.toLocaleString('id-ID')}{' '}
+                <span className="text-xs font-normal text-muted-foreground">kWh</span>
               </div>
-            </div>
-            <div className="mt-2 sm:mt-3 text-lg sm:text-2xl font-bold font-data leading-tight" style={{ color: 'var(--text-primary)' }}>
-              {report.totals.chargeKwh.toLocaleString('id-ID')}{' '}
-              <span className="text-[11px] sm:text-xs font-medium" style={{ color: 'var(--text-muted)' }}>kWh</span>
-            </div>
-            <div className="mt-2 sm:mt-2.5 text-[10px] sm:text-[11px] font-data truncate" style={{ color: 'var(--text-muted)' }}>
-              Discharge: {report.totals.dischargeKwh.toLocaleString('id-ID')} kWh
-            </div>
-          </div>
+              <p className="text-xs text-muted-foreground font-data">
+                Discharge: {report.totals.dischargeKwh.toLocaleString('id-ID')} kWh
+              </p>
+            </CardContent>
+          </Card>
         </div>
       )}
 
-      {/* Charts Row (KawanCPNS Emerald Bar Chart + Intraday Peak Curve) */}
+      {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="scada-panel p-5 lg:col-span-7">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                Progres Produksi vs Pemakaian
-              </h3>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Perbandingan energi kWh ({period === 'daily' ? `${MONTHS[month - 1]} ${year}` : `Tahun ${year}`})
-              </p>
+        <Card className="lg:col-span-7">
+          <CardHeader>
+            <CardTitle>Progres Produksi vs Pemakaian</CardTitle>
+            <CardDescription>
+              Perbandingan energi kWh ({period === 'daily' ? `${MONTHS[month - 1]} ${year}` : `Tahun ${year}`})
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              {loading ? (
+                <div className="h-full flex items-center justify-center text-sm text-muted-foreground">
+                  Memuat grafik laporan...
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={report?.rows ?? []} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                    <XAxis dataKey="label" stroke={axisColor} fontSize={11} />
+                    <YAxis stroke={axisColor} fontSize={11} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--popover)',
+                        borderColor: 'var(--border)',
+                        borderRadius: 8,
+                        fontSize: 12,
+                        color: 'var(--popover-foreground)',
+                      }}
+                    />
+                    <Bar dataKey="productionKwh" name="Produksi PV (kWh)" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="consumptionKwh" name="Pemakaian (kWh)" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="gridImportKwh" name="Impor PLN (kWh)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
-          </div>
-          <div className="h-64">
-            {loading ? (
-              <div className="h-full flex items-center justify-center text-xs" style={{ color: 'var(--text-muted)' }}>
-                Memuat grafik laporan...
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={report?.rows ?? []} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-                  <XAxis dataKey="label" stroke="var(--chart-axis)" fontSize={11} />
-                  <YAxis stroke="var(--chart-axis)" fontSize={11} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: tooltipBg,
-                      borderColor: tooltipBorder,
-                      borderRadius: 12,
-                      fontSize: 12,
-                      color: tooltipText,
-                    }}
-                  />
-                  <Bar dataKey="productionKwh" name="Produksi PV (kWh)" fill="#007aff" radius={[8, 8, 0, 0]} />
-                  <Bar dataKey="consumptionKwh" name="Pemakaian (kWh)" fill="#38bdf8" radius={[8, 8, 0, 0]} />
-                  <Bar dataKey="gridImportKwh" name="Impor PLN (kWh)" fill="#FFAB00" radius={[8, 8, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </section>
+          </CardContent>
+        </Card>
 
-        <section className="scada-panel p-5 lg:col-span-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <Card className="lg:col-span-5">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                Kurva Beban Puncak
-              </h3>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Peak <strong className="font-data">{intraday?.peakLoadW ?? 0} W</strong> • Avg{' '}
+              <CardTitle>Kurva Beban Puncak</CardTitle>
+              <CardDescription>
+                Peak <strong className="font-data text-foreground">{intraday?.peakLoadW ?? 0} W</strong> • Avg{' '}
                 <span className="font-data">{intraday?.avgLoadW ?? 0} W</span>
-              </p>
+              </CardDescription>
             </div>
-            <input
+            <Input
               type="date"
               aria-label="Pilih tanggal kurva beban puncak"
               value={intradayDate}
               onChange={(e) => setIntradayDate(e.target.value)}
-              className="scada-input px-2.5 py-1 text-xs font-data"
+              className="w-36 h-8 text-xs font-data"
             />
-          </div>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={intraday?.points ?? []} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-                <XAxis dataKey="time" stroke="var(--chart-axis)" fontSize={10} />
-                <YAxis stroke="var(--chart-axis)" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: tooltipBg,
-                    borderColor: tooltipBorder,
-                    borderRadius: 12,
-                    fontSize: 12,
-                    color: tooltipText,
-                  }}
-                />
-                <Area type="monotone" dataKey="loadW" name="Beban (W)" stroke="#00B8D9" strokeWidth={2.5} fill="#00B8D9" fillOpacity={0.16} />
-                <Area type="monotone" dataKey="pvW" name="Solar PV (W)" stroke="#00A76F" strokeWidth={2} fill="#00A76F" fillOpacity={0.14} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={intraday?.points ?? []} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                  <XAxis dataKey="time" stroke={axisColor} fontSize={10} />
+                  <YAxis stroke={axisColor} fontSize={11} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--popover)',
+                      borderColor: 'var(--border)',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      color: 'var(--popover-foreground)',
+                    }}
+                  />
+                  <Area type="monotone" dataKey="loadW" name="Beban (W)" stroke="#0ea5e9" strokeWidth={2} fill="#0ea5e9" fillOpacity={0.14} />
+                  <Area type="monotone" dataKey="pvW" name="Solar PV (W)" stroke="#10b981" strokeWidth={2} fill="#10b981" fillOpacity={0.14} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Data Table */}
-      <section className="scada-panel overflow-hidden">
-        <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--border-hairline)' }}>
-          <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-            Rincian Data Energi ({period === 'daily' ? 'Harian' : 'Bulanan'})
-          </h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr
-                className="border-b text-[11px] uppercase tracking-wider"
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                <th className="px-5 py-3.5 font-bold">Periode</th>
-                <th className="px-5 py-3.5 font-bold">Produksi PV (kWh)</th>
-                <th className="px-5 py-3.5 font-bold">Pemakaian (kWh)</th>
-                <th className="px-5 py-3.5 font-bold">Beban Puncak (W)</th>
-                <th className="px-5 py-3.5 font-bold">Charge (kWh)</th>
-                <th className="px-5 py-3.5 font-bold">Discharge (kWh)</th>
-                <th className="px-5 py-3.5 font-bold">Impor PLN (kWh)</th>
-                <th className="px-5 py-3.5 font-bold">Ekspor PLN (kWh)</th>
-                <th className="px-5 py-3.5 font-bold">Full Power (h)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y font-data" style={{ borderColor: 'var(--border-hairline)' }}>
-              {(report?.rows ?? []).length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-5 py-8 text-center font-sans text-sm" style={{ color: 'var(--text-muted)' }}>
-                    {loading ? 'Memuat data...' : 'Tidak ada data pada periode yang dipilih.'}
-                  </td>
-                </tr>
-              ) : (
-                report?.rows.map((r) => (
-                  <tr key={r.label} style={{ borderColor: 'var(--border-hairline)' }}>
-                    <td className="px-5 py-3.5 font-bold" style={{ color: 'var(--text-primary)' }}>
-                      {r.label}
-                    </td>
-                    <td className="px-5 py-3.5 font-bold" style={{ color: 'var(--c-primary)' }}>
-                      {r.productionKwh.toFixed(2)}
-                    </td>
-                    <td className="px-5 py-3.5 font-bold" style={{ color: 'var(--c-info)' }}>
-                      {r.consumptionKwh.toFixed(2)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      {r.peakLoadW !== null ? (
-                        <>
-                          <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
-                            {r.peakLoadW.toLocaleString('id-ID')} W
-                          </span>
-                          <span
-                            className="ml-2 text-[10px] font-sans font-bold px-2 py-0.5 rounded-full"
-                            style={{ backgroundColor: 'var(--c-warning-bg)', color: 'var(--c-warning-text)' }}
-                          >
-                            {r.peakLoadTime ? `Maks ${r.peakLoadTime}` : 'Maks'}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-xs font-sans" style={{ color: 'var(--text-muted)' }}>
-                          —
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5" style={{ color: 'var(--c-secondary)' }}>
-                      {r.chargeKwh.toFixed(2)}
-                    </td>
-                    <td className="px-5 py-3.5" style={{ color: 'var(--text-secondary)' }}>
-                      {r.dischargeKwh.toFixed(2)}
-                    </td>
-                    <td className="px-5 py-3.5 font-bold" style={{ color: 'var(--c-warning)' }}>
-                      {r.gridImportKwh.toFixed(2)}
-                    </td>
-                    <td className="px-5 py-3.5" style={{ color: 'var(--text-muted)' }}>
-                      {r.gridExportKwh.toFixed(2)}
-                    </td>
-                    <td className="px-5 py-3.5" style={{ color: 'var(--text-muted)' }}>
-                      {r.fullPowerHours.toFixed(2)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Rincian Data Energi ({period === 'daily' ? 'Harian' : 'Bulanan'})</CardTitle>
+          <CardDescription>Data energi terurut kronologis dari DeyeCloud (WITA)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Periode</TableHead>
+                  <TableHead>Produksi PV (kWh)</TableHead>
+                  <TableHead>Pemakaian (kWh)</TableHead>
+                  <TableHead>Beban Puncak (W)</TableHead>
+                  <TableHead>Charge (kWh)</TableHead>
+                  <TableHead>Discharge (kWh)</TableHead>
+                  <TableHead>Impor PLN (kWh)</TableHead>
+                  <TableHead>Ekspor PLN (kWh)</TableHead>
+                  <TableHead>Full Power (h)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="font-data">
+                {(report?.rows ?? []).length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="h-24 text-center font-sans text-muted-foreground">
+                      {loading ? 'Memuat data...' : 'Tidak ada data pada periode yang dipilih.'}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  report?.rows.map((r) => (
+                    <TableRow key={r.label}>
+                      <TableCell className="font-semibold">{r.label}</TableCell>
+                      <TableCell className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        {r.productionKwh.toFixed(2)}
+                      </TableCell>
+                      <TableCell className="font-semibold text-sky-600 dark:text-sky-400">
+                        {r.consumptionKwh.toFixed(2)}
+                      </TableCell>
+                      <TableCell>
+                        {r.peakLoadW !== null ? (
+                          <div className="inline-flex items-center gap-2">
+                            <span className="font-semibold">
+                              {r.peakLoadW.toLocaleString('id-ID')} W
+                            </span>
+                            <Badge variant="warning" className="font-sans text-[10px]">
+                              {r.peakLoadTime ? `Maks ${r.peakLoadTime}` : 'Maks'}
+                            </Badge>
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground font-sans">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>{r.chargeKwh.toFixed(2)}</TableCell>
+                      <TableCell className="text-muted-foreground">{r.dischargeKwh.toFixed(2)}</TableCell>
+                      <TableCell className="font-semibold text-amber-600 dark:text-amber-400">
+                        {r.gridImportKwh.toFixed(2)}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{r.gridExportKwh.toFixed(2)}</TableCell>
+                      <TableCell className="text-muted-foreground">{r.fullPowerHours.toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };

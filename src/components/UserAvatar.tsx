@@ -1,4 +1,6 @@
 import React from 'react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
 
 interface UserAvatarProps {
   name?: string;
@@ -9,10 +11,10 @@ interface UserAvatarProps {
 }
 
 const SIZE_MAP: Record<NonNullable<UserAvatarProps['size']>, string> = {
-  sm: 'h-8 w-8 text-[11px]',
-  md: 'h-9 w-9 text-xs',
-  lg: 'h-12 w-12 text-sm',
-  xl: 'h-24 w-24 text-2xl',
+  sm: 'size-7 text-[11px]',
+  md: 'size-8 text-xs',
+  lg: 'size-11 text-sm',
+  xl: 'size-20 text-xl',
 };
 
 export function getInitials(name?: string, username?: string): string {
@@ -29,32 +31,16 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   username,
   avatarUrl,
   size = 'md',
-  className = '',
+  className,
 }) => {
   const initials = getInitials(name, username);
-  const sizeClass = SIZE_MAP[size];
-
-  if (avatarUrl) {
-    return (
-      <img
-        src={avatarUrl}
-        alt={name || username || 'Avatar'}
-        className={`${sizeClass} rounded-full object-cover shrink-0 ${className}`}
-        style={{ border: '1.5px solid var(--border-strong)' }}
-      />
-    );
-  }
 
   return (
-    <div
-      className={`${sizeClass} rounded-full flex items-center justify-center font-bold shrink-0 select-none ${className}`}
-      style={{
-        backgroundColor: 'var(--bg-hero)',
-        color: 'var(--c-primary)',
-        border: '1.5px solid var(--bg-hero-border)',
-      }}
-    >
-      {initials}
-    </div>
+    <Avatar className={cn(SIZE_MAP[size], 'border', className)}>
+      {avatarUrl && <AvatarImage src={avatarUrl} alt={name || username || 'Avatar'} />}
+      <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+        {initials}
+      </AvatarFallback>
+    </Avatar>
   );
 };

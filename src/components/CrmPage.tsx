@@ -1,8 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, CheckCircle, Clock, Users, ShieldCheck } from 'lucide-react';
 import { api } from '../api';
-import { CustomSelect } from './CustomSelect';
 import type { ControlAuditLog, MaintenanceTicket, SiteContact } from '../types';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 export const CrmPage: React.FC = () => {
   const [tab, setTab] = useState<'tickets' | 'contacts' | 'audit'>('tickets');
@@ -96,382 +117,267 @@ export const CrmPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div
-        className="inline-flex flex-wrap gap-1.5 p-1 rounded-xl border"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-hairline)',
-        }}
-      >
-        {[
-          { id: 'tickets', label: `Tiket Maintenance (${tickets.length})`, icon: Clock },
-          { id: 'contacts', label: `PIC & Teknisi (${contacts.length})`, icon: Users },
-          { id: 'audit', label: `Audit Log (${auditLogs.length})`, icon: ShieldCheck },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id as 'tickets' | 'contacts' | 'audit')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer"
-              style={
-                active
-                  ? { backgroundColor: 'var(--accent-emerald)', color: '#FFFFFF' }
-                  : { color: 'var(--text-secondary)' }
-              }
-            >
-              <Icon className="h-4 w-4" />
-              {item.label}
-            </button>
-          );
-        })}
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">CRM & Maintenance</h1>
+        <p className="text-sm text-muted-foreground">
+          Tiket pemeliharaan site, daftar PIC teknisi, dan audit trail perintah kontrol inverter.
+        </p>
       </div>
 
-      {loading && (
-        <div className="text-sm" style={{ color: 'var(--text-muted)' }}>
-          Memuat data CRM...
-        </div>
-      )}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as 'tickets' | 'contacts' | 'audit')} className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="tickets">
+            <Clock className="size-4" />
+            <span>Tiket ({tickets.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value="contacts">
+            <Users className="size-4" />
+            <span>PIC & Teknisi ({contacts.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value="audit">
+            <ShieldCheck className="size-4" />
+            <span>Audit Log ({auditLogs.length})</span>
+          </TabsTrigger>
+        </TabsList>
 
-      {!loading && tab === 'tickets' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <form onSubmit={handleAddTicket} className="scada-panel p-5 space-y-3 h-fit">
-            <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-              Buat Tiket Operasional
-            </h3>
-            <label className="block">
-              <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                Judul Pekerjaan / Temuan
-              </span>
-              <input
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Misal: Pembersihan modul PV string 1"
-                className="scada-input mt-1 w-full px-3 py-2 text-sm"
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <span className="text-xs font-medium block mb-1" style={{ color: 'var(--text-muted)' }}>
-                  Kategori
-                </span>
-                <CustomSelect
-                  ariaLabel="Kategori Tiket"
-                  value={category}
-                  onChange={(v) => setCategory(v as MaintenanceTicket['category'])}
-                  className="text-sm"
-                  options={[
-                    { value: 'Preventive', label: 'Preventive' },
-                    { value: 'Inverter', label: 'Inverter' },
-                    { value: 'Battery', label: 'Battery' },
-                    { value: 'Grid/Gen', label: 'Grid/Gen' },
-                    { value: 'Inspection', label: 'Inspection' },
-                  ]}
-                />
-              </div>
-              <div>
-                <span className="text-xs font-medium block mb-1" style={{ color: 'var(--text-muted)' }}>
-                  Prioritas
-                </span>
-                <CustomSelect
-                  ariaLabel="Prioritas Tiket"
-                  value={priority}
-                  onChange={(v) => setPriority(v as MaintenanceTicket['priority'])}
-                  className="text-sm"
-                  options={[
-                    { value: 'Low', label: 'Low' },
-                    { value: 'Medium', label: 'Medium' },
-                    { value: 'High', label: 'High' },
-                    { value: 'Critical', label: 'Critical' },
-                  ]}
-                />
-              </div>
-            </div>
-            <label className="block">
-              <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                PIC / Teknisi
-              </span>
-              <input
-                value={assignee}
-                onChange={(e) => setAssignee(e.target.value)}
-                placeholder="Nama teknisi"
-                className="scada-input mt-1 w-full px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                Catatan Teknis
-              </span>
-              <textarea
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Detail pemeriksaan atau tindak lanjut..."
-                className="scada-input mt-1 w-full px-3 py-2 text-sm"
-              />
-            </label>
-            <button
-              type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90 cursor-pointer"
-              style={{ backgroundColor: 'var(--c-primary)', color: 'var(--c-primary-fg)' }}
-            >
-              <Plus className="h-4 w-4" />
-              Simpan Tiket
-            </button>
-          </form>
+        {loading && <div className="text-sm text-muted-foreground">Memuat data CRM...</div>}
 
-          <div className="lg:col-span-2 space-y-3">
-            {tickets.map((t) => (
-              <div
-                key={t.id}
-                className="scada-panel p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-data text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {t.id}
-                    </span>
-                    <span
-                      className="text-xs font-medium px-2 py-0.5 rounded"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        color: 'var(--text-secondary)',
-                      }}
-                    >
-                      {t.category}
-                    </span>
-                    <span
-                      className="text-xs font-semibold px-2 py-0.5 rounded"
-                      style={
-                        t.priority === 'Critical' || t.priority === 'High'
-                          ? {
-                              backgroundColor: 'var(--accent-danger-bg)',
-                              color: 'var(--accent-danger)',
-                            }
-                          : {
-                              backgroundColor: 'var(--accent-solar-bg)',
-                              color: 'var(--accent-solar)',
-                            }
-                      }
-                    >
-                      {t.priority}
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                    {t.title}
-                  </h4>
-                  {t.notes && (
-                    <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      {t.notes}
-                    </p>
-                  )}
-                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    PIC: {t.assignee}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleCycleStatus(t)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
-                    style={
-                      t.status === 'Resolved'
-                        ? {
-                            backgroundColor: 'var(--accent-emerald-bg)',
-                            borderColor: 'var(--accent-emerald-border)',
-                            color: 'var(--accent-emerald)',
-                          }
-                        : t.status === 'In Progress'
-                          ? {
-                              backgroundColor: 'var(--accent-load-bg)',
-                              borderColor: 'var(--accent-load-border)',
-                              color: 'var(--accent-load)',
-                            }
-                          : {
-                              backgroundColor: 'var(--bg-subtle)',
-                              borderColor: 'var(--border-strong)',
-                              color: 'var(--text-secondary)',
-                            }
-                    }
-                  >
-                    <CheckCircle className="h-3.5 w-3.5" />
-                    {t.status}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTicket(t.id)}
-                    aria-label={`Hapus tiket ${t.id}`}
-                    className="p-1.5 rounded-lg cursor-pointer"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {!loading && tab === 'contacts' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <form onSubmit={handleAddContact} className="scada-panel p-5 space-y-3 h-fit">
-            <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-              Tambah PIC / Teknisi Site
-            </h3>
-            <input
-              required
-              value={cName}
-              onChange={(e) => setCName(e.target.value)}
-              placeholder="Nama lengkap"
-              className="scada-input w-full px-3 py-2 text-sm"
-            />
-            <input
-              value={cRole}
-              onChange={(e) => setCRole(e.target.value)}
-              placeholder="Peran (misal: Teknisi Listrik)"
-              className="scada-input w-full px-3 py-2 text-sm"
-            />
-            <input
-              value={cPhone}
-              onChange={(e) => setCPhone(e.target.value)}
-              placeholder="Nomor Telepon / WhatsApp"
-              className="scada-input w-full px-3 py-2 text-sm"
-            />
-            <input
-              value={cEmail}
-              onChange={(e) => setCEmail(e.target.value)}
-              placeholder="Email"
-              className="scada-input w-full px-3 py-2 text-sm"
-            />
-            <input
-              value={cOrg}
-              onChange={(e) => setCOrg(e.target.value)}
-              placeholder="Instansi / Organisasi"
-              className="scada-input w-full px-3 py-2 text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90 cursor-pointer"
-              style={{ backgroundColor: 'var(--c-primary)', color: 'var(--c-primary-fg)' }}
-            >
-              <Plus className="h-4 w-4" />
-              Simpan Kontak
-            </button>
-          </form>
-
-          <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 h-fit">
-            {contacts.map((c) => (
-              <div key={c.id} className="scada-panel p-4 flex justify-between gap-3">
-                <div className="space-y-1 text-sm">
-                  <div className="font-bold" style={{ color: 'var(--text-primary)' }}>
-                    {c.name}
-                  </div>
-                  <div className="text-xs font-semibold" style={{ color: 'var(--accent-emerald)' }}>
-                    {c.role}
-                  </div>
-                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {c.organization}
-                  </div>
-                  <div className="text-xs font-data pt-1" style={{ color: 'var(--text-secondary)' }}>
-                    {c.phone}
-                  </div>
-                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {c.email}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteContact(c.id)}
-                  aria-label={`Hapus kontak ${c.name}`}
-                  className="p-1.5 h-fit rounded-lg cursor-pointer"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {!loading && tab === 'audit' && (
-        <section className="scada-panel overflow-hidden">
-          <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--border-hairline)' }}>
-            <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-              Audit Trail Perintah Kontrol Inverter
-            </h3>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              Setiap perintah yang dikirim dari halaman Inverter Control tercatat otomatis di sini
-            </p>
-          </div>
-          {auditLogs.length === 0 ? (
-            <div className="p-6 text-sm" style={{ color: 'var(--text-muted)' }}>
-              Belum ada perintah kontrol yang dikirim.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr
-                    className="border-b"
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      borderColor: 'var(--border-hairline)',
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    <th className="px-4 py-2.5 font-semibold">Waktu</th>
-                    <th className="px-4 py-2.5 font-semibold">Action</th>
-                    <th className="px-4 py-2.5 font-semibold">Endpoint</th>
-                    <th className="px-4 py-2.5 font-semibold">Status</th>
-                    <th className="px-4 py-2.5 font-semibold">Respons</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y font-data" style={{ borderColor: 'var(--border-hairline)' }}>
-                  {auditLogs.map((log) => (
-                    <tr key={log.id} style={{ borderColor: 'var(--border-hairline)' }}>
-                      <td className="px-4 py-2.5" style={{ color: 'var(--text-muted)' }}>
-                        {new Date(log.timestamp).toLocaleString('id-ID')}
-                      </td>
-                      <td className="px-4 py-2.5 font-semibold" style={{ color: 'var(--text-primary)' }}>
-                        {log.action}
-                      </td>
-                      <td className="px-4 py-2.5" style={{ color: 'var(--text-secondary)' }}>
-                        {log.endpoint}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <span
-                          className="px-2 py-0.5 rounded font-semibold"
-                          style={
-                            log.success
-                              ? {
-                                  backgroundColor: 'var(--accent-emerald-bg)',
-                                  color: 'var(--accent-emerald)',
-                                }
-                              : {
-                                  backgroundColor: 'var(--accent-danger-bg)',
-                                  color: 'var(--accent-danger)',
-                                }
-                          }
+        <TabsContent value="tickets">
+          {!loading && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Buat Tiket Operasional</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleAddTicket} className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ticket-title">Judul Pekerjaan / Temuan</Label>
+                      <Input
+                        id="ticket-title"
+                        required
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        placeholder="Misal: Pembersihan modul PV string 1"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label>Kategori</Label>
+                        <Select
+                          value={category}
+                          onValueChange={(v) => setCategory(v as MaintenanceTicket['category'])}
                         >
-                          {log.success ? 'OK' : `ERR ${log.responseCode ?? ''}`}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2.5 font-sans" style={{ color: 'var(--text-secondary)' }}>
-                        {log.responseMessage || '-'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Preventive">Preventive</SelectItem>
+                            <SelectItem value="Inverter">Inverter</SelectItem>
+                            <SelectItem value="Battery">Battery</SelectItem>
+                            <SelectItem value="Grid/Gen">Grid/Gen</SelectItem>
+                            <SelectItem value="Inspection">Inspection</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Prioritas</Label>
+                        <Select
+                          value={priority}
+                          onValueChange={(v) => setPriority(v as MaintenanceTicket['priority'])}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Low">Low</SelectItem>
+                            <SelectItem value="Medium">Medium</SelectItem>
+                            <SelectItem value="High">High</SelectItem>
+                            <SelectItem value="Critical">Critical</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ticket-pic">PIC / Teknisi</Label>
+                      <Input
+                        id="ticket-pic"
+                        value={assignee}
+                        onChange={(e) => setAssignee(e.target.value)}
+                        placeholder="Nama teknisi"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ticket-notes">Catatan Teknis</Label>
+                      <Textarea
+                        id="ticket-notes"
+                        rows={3}
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Detail pemeriksaan atau tindak lanjut..."
+                      />
+                    </div>
+                    <Button type="submit" className="w-full">
+                      <Plus className="size-4" />
+                      <span>Simpan Tiket</span>
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <div className="lg:col-span-2 space-y-3">
+                {tickets.map((t) => (
+                  <Card key={t.id} className="py-4">
+                    <CardContent className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-data text-xs text-muted-foreground">{t.id}</span>
+                          <Badge variant="secondary">{t.category}</Badge>
+                          <Badge
+                            variant={
+                              t.priority === 'Critical' || t.priority === 'High'
+                                ? 'destructive'
+                                : 'warning'
+                            }
+                          >
+                            {t.priority}
+                          </Badge>
+                        </div>
+                        <h4 className="text-sm font-semibold">{t.title}</h4>
+                        {t.notes && <p className="text-xs text-muted-foreground">{t.notes}</p>}
+                        <div className="text-xs text-muted-foreground">PIC: {t.assignee}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={t.status === 'Resolved' ? 'secondary' : 'outline'}
+                          onClick={() => handleCycleStatus(t)}
+                        >
+                          <CheckCircle className="size-3.5" />
+                          <span>{t.status}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          onClick={() => handleDeleteTicket(t.id)}
+                          aria-label={`Hapus tiket ${t.id}`}
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
             </div>
           )}
-        </section>
-      )}
+        </TabsContent>
+
+        <TabsContent value="contacts">
+          {!loading && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Tambah PIC / Teknisi Site</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleAddContact} className="space-y-3">
+                    <Input required value={cName} onChange={(e) => setCName(e.target.value)} placeholder="Nama lengkap" />
+                    <Input value={cRole} onChange={(e) => setCRole(e.target.value)} placeholder="Peran (misal: Teknisi Listrik)" />
+                    <Input value={cPhone} onChange={(e) => setCPhone(e.target.value)} placeholder="Nomor Telepon / WhatsApp" />
+                    <Input value={cEmail} onChange={(e) => setCEmail(e.target.value)} placeholder="Email" />
+                    <Input value={cOrg} onChange={(e) => setCOrg(e.target.value)} placeholder="Instansi / Organisasi" />
+                    <Button type="submit" className="w-full">
+                      <Plus className="size-4" />
+                      <span>Simpan Kontak</span>
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                {contacts.map((c) => (
+                  <Card key={c.id} className="py-4">
+                    <CardContent className="flex justify-between gap-3">
+                      <div className="space-y-1 text-sm">
+                        <div className="font-semibold">{c.name}</div>
+                        <Badge variant="success">{c.role}</Badge>
+                        <div className="text-xs text-muted-foreground">{c.organization}</div>
+                        <div className="text-xs font-data pt-1">{c.phone}</div>
+                        <div className="text-xs text-muted-foreground">{c.email}</div>
+                      </div>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => handleDeleteContact(c.id)}
+                        aria-label={`Hapus kontak ${c.name}`}
+                        className="text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="audit">
+          {!loading && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Audit Trail Perintah Kontrol Inverter</CardTitle>
+                <CardDescription>
+                  Setiap perintah yang dikirim dari halaman Inverter Control tercatat otomatis di sini
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {auditLogs.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Belum ada perintah kontrol yang dikirim.</p>
+                ) : (
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Waktu</TableHead>
+                          <TableHead>Action</TableHead>
+                          <TableHead>Endpoint</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Respons</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="font-data text-xs">
+                        {auditLogs.map((log) => (
+                          <TableRow key={log.id}>
+                            <TableCell className="text-muted-foreground">
+                              {new Date(log.timestamp).toLocaleString('id-ID')}
+                            </TableCell>
+                            <TableCell className="font-semibold">{log.action}</TableCell>
+                            <TableCell className="text-muted-foreground">{log.endpoint}</TableCell>
+                            <TableCell>
+                              <Badge variant={log.success ? 'success' : 'destructive'}>
+                                {log.success ? 'OK' : `ERR ${log.responseCode ?? ''}`}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-sans text-muted-foreground">
+                              {log.responseMessage || '-'}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

@@ -12,10 +12,12 @@ import {
   UserCog,
   Zap,
   PlugZap,
-  X,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
-import { useAnimatedOpen } from '../hooks/useAnimatedOpen';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
 import type { NavPage, UserRole } from '../types';
 
 interface SidebarProps {
@@ -63,13 +65,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
   userRole,
-  stationName: _stationName,
   inverterSn,
   online,
   rawCount,
 }) => {
-  const { mounted: drawerMounted, visible: drawerVisible } = useAnimatedOpen(mobileOpen, 240);
-
   const renderItem = (
     item: { id: NavPage; label: string; icon: React.ComponentType<{ className?: string }> },
     badge?: string | number
@@ -84,139 +83,77 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onSelect(item.id);
           onCloseMobile();
         }}
-        className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-[13.5px] cursor-pointer ${
-          isActive ? '' : 'ui-hover-surface'
-        }`}
-        style={
+        className={cn(
+          'w-full flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors cursor-pointer',
           isActive
-            ? {
-                backgroundColor: 'var(--c-primary-bg)',
-                color: 'var(--c-primary)',
-                fontWeight: 700,
-              }
-            : {
-                color: 'var(--text-muted)',
-                fontWeight: 500,
-              }
-        }
+            ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
+            : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground font-normal'
+        )}
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <Icon className="h-[18px] w-[18px] shrink-0" />
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Icon className="size-4 shrink-0" />
           <span className="truncate">{item.label}</span>
-        </div>
+        </span>
         {badge !== undefined && (
-          <span
-            className="text-[11px] font-data font-semibold px-2 py-0.5 rounded-md"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              color: 'var(--text-muted)',
-            }}
-          >
+          <Badge variant="secondary" className="font-data text-[10px] px-1.5 py-0">
             {badge}
-          </span>
+          </Badge>
         )}
       </button>
     );
   };
 
-  const content = (
-    <div
-      className="flex h-full flex-col border-r"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-hairline)',
-      }}
-    >
-      {/* Brand (KawanCPNS Logo Lockup) */}
-      <div className="flex items-center justify-between px-5 pt-5 pb-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <BrandLogo size={40} className="shadow-sm" />
-          <div className="min-w-0">
-            <div
-              className="text-[15px] font-bold tracking-tight truncate"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              Miangas PLTS
-            </div>
-            <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-              PLTS System
-            </div>
+  const sidebarBody = (
+    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+      <div className="flex h-14 items-center gap-2.5 px-4 border-b border-sidebar-border">
+        <BrandLogo size={30} />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold tracking-tight truncate leading-none">
+            Miangas PLTS
+          </div>
+          <div className="text-[11px] text-muted-foreground truncate mt-0.5">
+            Monitoring System
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onCloseMobile}
-          aria-label="Tutup navigasi"
-          className="lg:hidden p-1.5 rounded-lg"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          <X className="h-5 w-5" />
-        </button>
       </div>
 
-      {/* Navigation Sections */}
-      <nav aria-label="Navigasi utama" className="flex-1 px-3.5 py-2 space-y-6 overflow-y-auto">
-        <div>
-          <div
-            className="px-3.5 pb-2 text-[10.5px] font-bold tracking-wider uppercase"
-            style={{ color: 'var(--text-muted)' }}
-          >
+      <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <div className="space-y-1">
+          <div className="px-3 pb-1 text-[11px] font-medium text-muted-foreground">
             Monitoring & Energi
           </div>
-          <div className="space-y-1">
-            {PRIMARY_MENU.filter((item) => !item.adminOnly || userRole === 'admin').map((item) =>
-              renderItem(
-                item,
-                item.id === 'diagnostics' && rawCount ? rawCount : undefined
-              )
-            )}
-          </div>
+          {PRIMARY_MENU.filter((item) => !item.adminOnly || userRole === 'admin').map((item) =>
+            renderItem(item, item.id === 'diagnostics' && rawCount ? rawCount : undefined)
+          )}
         </div>
 
-        <div>
-          <div
-            className="px-3.5 pb-2 text-[10.5px] font-bold tracking-wider uppercase"
-            style={{ color: 'var(--text-muted)' }}
-          >
+        <Separator />
+
+        <div className="space-y-1">
+          <div className="px-3 pb-1 text-[11px] font-medium text-muted-foreground">
             Operasional & Akses
           </div>
-          <div className="space-y-1">
-            {OPS_MENU.filter((item) => !item.adminOnly || userRole === 'admin').map((item) =>
-              renderItem(item)
-            )}
-          </div>
+          {OPS_MENU.filter((item) => !item.adminOnly || userRole === 'admin').map((item) =>
+            renderItem(item)
+          )}
         </div>
       </nav>
 
-      {/* Bottom Inverter Card (KawanCPNS PRO Card Equivalent) */}
-      <div className="p-4">
-        <div className="scada-inset p-4 space-y-2">
-          <div className="flex items-center gap-2">
-            <Zap className="h-4 w-4 text-[#FFAB00]" />
-            <span className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
-              Deye 20K Hybrid
-            </span>
+      <div className="p-3 border-t border-sidebar-border">
+        <div className="rounded-lg border bg-card p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-medium">
+              <Zap className="size-3.5 text-amber-500" />
+              <span>Deye 20K Hybrid</span>
+            </div>
+            <Badge variant={online ? 'success' : 'destructive'} className="text-[10px] px-1.5 py-0">
+              {online ? 'Online' : 'Offline'}
+            </Badge>
           </div>
-          <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            Miangas PLTS System • 17.6 kWp 3-Fasa terhubung live.
+          <p className="text-[11px] text-muted-foreground leading-snug">
+            17.6 kWp 3-Fasa • SN{' '}
+            <span className="font-data text-foreground">{inverterSn ?? '-'}</span>
           </p>
-          <div className="pt-1">
-            <span
-              className="inline-flex items-center gap-1.5 text-[10.5px] font-data font-bold px-2.5 py-1 rounded-md"
-              style={
-                online
-                  ? { backgroundColor: 'var(--c-success-bg)', color: 'var(--c-success)' }
-                  : { backgroundColor: 'var(--c-error-bg)', color: 'var(--c-error)' }
-              }
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  online ? 'bg-[#16a34a]' : 'bg-[#ef4444]'
-                }`}
-              />
-              {online ? `AKTIF • SN ${inverterSn ?? '-'}` : 'OFFLINE'}
-            </span>
-          </div>
         </div>
       </div>
     </div>
@@ -224,33 +161,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className="hidden lg:block w-64 shrink-0">
-        <div className="sticky top-0 h-screen">{content}</div>
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-sidebar-border">
+        <div className="sticky top-0 h-screen">{sidebarBody}</div>
       </aside>
 
-      {drawerMounted && (
-        <div
-          className={`fixed inset-0 z-50 lg:hidden flex ${
-            drawerVisible ? 'pointer-events-auto' : 'pointer-events-none'
-          }`}
-        >
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-200 ease-out"
-            style={{ opacity: drawerVisible ? 1 : 0 }}
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-          <div
-            className="relative w-64 max-w-[85vw] h-full z-10 will-change-transform"
-            style={{
-              transform: drawerVisible ? 'translateX(0)' : 'translateX(-100%)',
-              transition: 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
-            {content}
-          </div>
-        </div>
-      )}
+      <Sheet open={mobileOpen} onOpenChange={(open) => !open && onCloseMobile()}>
+        <SheetContent side="left" className="p-0 w-64">
+          <SheetTitle className="sr-only">Navigasi Miangas PLTS</SheetTitle>
+          <SheetDescription className="sr-only">Menu navigasi utama aplikasi</SheetDescription>
+          {sidebarBody}
+        </SheetContent>
+      </Sheet>
     </>
   );
 };

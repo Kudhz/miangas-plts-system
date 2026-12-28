@@ -1,168 +1,129 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
 
 :root {
-  /* AI Agent Manager 60-30-10 Palette — Light Mode (Default) */
-  --bg-canvas: #f4f6f9;      /* 60% base */
-  --bg-surface: rgba(255, 255, 255, 0.55);  /* 30% secondary — glass */
-  --bg-surface-solid: #ffffff;              /* solid fallback: menu, select, tooltip */
-  --bg-chrome: rgba(244, 246, 249, 0.62);   /* header & app bar */
-  --bg-subtle: #edf1f7;
-  --bg-subtle-glass: rgba(237, 241, 247, 0.55);
-  --bg-elevated: #e3e8f0;
-  --bg-hero: #0b1b36;        /* Deep navy matching #007aff */
-  --bg-hero-card: rgba(255, 255, 255, 0.08);
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #5f6b7c;
-  --border-hairline: #dfe5ee;
-  --border-strong: #cbd5e1;
-
-  /* Glassmorphism layer */
-  --glass-border: rgba(255, 255, 255, 0.90);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --glass-blur: 18px;
-  --glass-frosted-bg: rgba(255, 255, 255, 0.82);
-  --glass-frosted-border: rgba(255, 255, 255, 0.95);
-  --glass-frosted-blur: 32px;
-  --glass-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.06),
-    0 1px 2px rgba(15, 23, 42, 0.06),
-    0 6px 12px -4px rgba(15, 23, 42, 0.08),
-    0 18px 36px -12px rgba(15, 23, 42, 0.14);
-  --glass-shadow-hover:
-    0 2px 4px rgba(15, 23, 42, 0.07),
-    0 10px 20px -6px rgba(15, 23, 42, 0.10),
-    0 28px 52px -16px rgba(15, 23, 42, 0.18);
-  --shadow-inset: inset 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-control: 0 1px 2px rgba(15, 23, 42, 0.07), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
-  --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.075'/%3E%3C/svg%3E");
-  --glow-1: rgba(0, 122, 255, 0.34);
-  --glow-2: rgba(99, 102, 241, 0.26);
-  --glow-3: rgba(16, 185, 129, 0.22);
-
-  /* 10% Accent (#007aff) + Semantic Energy Colors */
-  --c-primary: #007aff;
-  --c-primary-light: #60a5fa;
-  --c-primary-bg: rgba(0, 122, 255, 0.10);
-  --c-info: #0284c7;
-  --c-info-bg: rgba(2, 132, 199, 0.10);
-  --c-secondary: #6366f1;
-  --c-secondary-bg: rgba(99, 102, 241, 0.10);
-  --c-success: #16a34a;
-  --c-success-bg: rgba(22, 163, 74, 0.11);
-  --c-warning: #f59e0b;
-  --c-warning-text: #b45309;
-  --c-warning-bg: rgba(245, 158, 11, 0.14);
-  --c-error: #ef4444;
-  --c-error-bg: rgba(239, 68, 68, 0.11);
-
-  /* Aliases across pages */
-  --accent-blue: var(--c-primary);
-  --accent-blue-bg: var(--c-primary-bg);
-  --accent-emerald: var(--c-success);
-  --accent-emerald-bg: var(--c-success-bg);
-  --accent-emerald-border: rgba(22, 163, 74, 0.28);
-  --accent-solar: var(--c-warning-text);
-  --accent-solar-bg: var(--c-warning-bg);
-  --accent-solar-border: rgba(245, 158, 11, 0.35);
-  --accent-load: var(--c-primary);
-  --accent-load-bg: var(--c-primary-bg);
-  --accent-load-border: rgba(0, 122, 255, 0.28);
-  --accent-danger: var(--c-error);
-  --accent-danger-bg: var(--c-error-bg);
-  --accent-danger-border: rgba(239, 68, 68, 0.35);
-  --bg-topology: #f8fafc;
-  --bg-dot: #cbd5e1;
-  --wire-idle: #cbd5e1;
-  --chart-grid: #e2e8f0;
-  --chart-axis: #64748b;
-  --shadow-card: 0 10px 24px -6px rgba(15, 23, 42, 0.07), 0 0 1px 0 rgba(15, 23, 42, 0.12);
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  color-scheme: light;
+  --radius: 0.5rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.141 0.005 285.823);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.141 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.141 0.005 285.823);
+  --primary: oklch(0.21 0.006 285.885);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.552 0.016 285.938);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.92 0.004 286.32);
+  --ring: oklch(0.705 0.015 286.067);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.141 0.005 285.823);
+  --sidebar-primary: oklch(0.21 0.006 285.885);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.967 0.001 286.375);
+  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+  --sidebar-border: oklch(0.92 0.004 286.32);
+  --sidebar-ring: oklch(0.705 0.015 286.067);
 }
 
-html.dark {
-  /* AI Agent Manager 60-30-10 Palette — Dark Mode */
-  --bg-canvas: #0a0c10;      /* 60% base */
-  --bg-surface: rgba(19, 23, 32, 0.62);
-  --bg-surface-solid: #131720;
-  --bg-chrome: rgba(10, 12, 16, 0.72);
-  --bg-subtle: #191f2b;
-  --bg-subtle-glass: rgba(25, 31, 43, 0.58);
-  --bg-elevated: #222a3a;
-  --bg-hero: #0e192d;
-  --bg-hero-card: rgba(255, 255, 255, 0.06);
-  --text-primary: #f5f7fa;
-  --text-secondary: #cbd5e1;
-  --text-muted: #8b95a7;
-  --border-hairline: #222a38;
-  --border-strong: #2f3a4d;
-
-  /* Glassmorphism layer */
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --glass-blur: 18px;
-  --glass-frosted-bg: rgba(24, 28, 38, 0.80);
-  --glass-frosted-border: rgba(255, 255, 255, 0.16);
-  --glass-frosted-blur: 32px;
-  --glass-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 1px 2px rgba(0, 0, 0, 0.45),
-    0 8px 16px -6px rgba(0, 0, 0, 0.42),
-    0 24px 48px -16px rgba(0, 0, 0, 0.55);
-  --glass-shadow-hover:
-    0 2px 4px rgba(0, 0, 0, 0.50),
-    0 12px 24px -8px rgba(0, 0, 0, 0.48),
-    0 34px 64px -20px rgba(0, 0, 0, 0.62);
-  --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.40), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
-  --texture-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E");
-  --glow-1: rgba(43, 138, 255, 0.26);
-  --glow-2: rgba(129, 140, 248, 0.18);
-  --glow-3: rgba(34, 197, 94, 0.12);
-
-  /* 10% Accent (#2b8aff) + Semantic Energy Colors */
-  --c-primary: #2b8aff;
-  --c-primary-light: #60a5fa;
-  --c-primary-bg: rgba(43, 138, 255, 0.15);
-  --c-info: #38bdf8;
-  --c-info-bg: rgba(56, 189, 248, 0.14);
-  --c-secondary: #818cf8;
-  --c-secondary-bg: rgba(129, 140, 248, 0.15);
-  --c-success: #22c55e;
-  --c-success-bg: rgba(34, 197, 94, 0.14);
-  --c-warning: #fbbf24;
-  --c-warning-text: #fcd34d;
-  --c-warning-bg: rgba(251, 191, 36, 0.15);
-  --c-error: #f87171;
-  --c-error-bg: rgba(248, 113, 113, 0.14);
-
-  --accent-solar: #fcd34d;
-  --bg-topology: #0d1017;
-  --bg-dot: #1f2735;
-  --wire-idle: #2d3748;
-  --chart-grid: #1e2633;
-  --chart-axis: #8b95a7;
-  --shadow-card: 0 12px 28px -6px rgba(0, 0, 0, 0.45), 0 0 1px 0 rgba(255, 255, 255, 0.06);
-  color-scheme: dark;
+.dark {
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.175 0.006 285.823);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.175 0.006 285.823);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.92 0.004 286.32);
+  --primary-foreground: oklch(0.21 0.006 285.885);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.552 0.016 285.938);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.165 0.005 285.823);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.274 0.006 286.033);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.552 0.016 285.938);
 }
 
-html, body {
-  font-family: var(--font-sans);
-  background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(ellipse 75% 55% at 8% -8%, var(--glow-1), transparent 62%),
-    radial-gradient(ellipse 65% 50% at 96% 4%, var(--glow-2), transparent 64%),
-    radial-gradient(ellipse 60% 48% at 62% 104%, var(--glow-3), transparent 66%);
-  background-repeat: no-repeat;
-  color: var(--text-primary);
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-::selection {
-  background-color: var(--c-primary-bg);
-  color: var(--c-primary);
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
 }
 
 .font-data {
@@ -170,209 +131,121 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Glass surfaces ─────────────────────────────────────────────── */
-
-.scada-panel {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--glass-border);
-  border-radius: 18px;
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
-  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+/* =========================================================================
+   Scoped GridMap bridge mapped directly to shadcn/ui tokens
+   Gives GridMapPage & AirportDxfViewer the exact shadcn/ui theme & colors
+   while preserving all SVG/DXF geometry and interactive behavior intact.
+   ========================================================================= */
+.gridmap-scope {
+  --bg-canvas: var(--background);
+  --bg-surface: var(--card);
+  --bg-surface-solid: var(--popover);
+  --bg-subtle: var(--muted);
+  --bg-elevated: var(--secondary);
+  --bg-topology: var(--muted);
+  --bg-dot: var(--border);
+  --wire-idle: var(--border);
+  --text-primary: var(--foreground);
+  --text-secondary: var(--foreground);
+  --text-muted: var(--muted-foreground);
+  --border-hairline: var(--border);
+  --border-strong: var(--input);
+  --glass-border: var(--border);
+  --glass-frosted-bg: var(--popover);
+  --glass-frosted-border: var(--border);
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --c-primary: var(--primary);
+  --c-primary-fg: var(--primary-foreground);
+  --c-primary-bg: var(--accent);
+  --c-secondary: #6366f1;
+  --c-success: #059669;
+  --c-success-bg: rgba(16, 185, 129, 0.12);
+  --c-warning: #d97706;
+  --c-warning-text: #b45309;
+  --c-warning-bg: rgba(245, 158, 11, 0.14);
+  --c-error: #dc2626;
+  --c-error-bg: rgba(239, 68, 68, 0.12);
 }
 
-.scada-inset {
-  background-color: var(--bg-subtle-glass);
-  border: 1px solid var(--glass-border);
-  border-radius: 12px;
-  box-shadow: var(--shadow-inset);
-  backdrop-filter: blur(10px) saturate(130%);
+.dark .gridmap-scope {
+  --c-secondary: #818cf8;
+  --c-success: #34d399;
+  --c-success-bg: rgba(16, 185, 129, 0.16);
+  --c-warning: #fbbf24;
+  --c-warning-text: #fcd34d;
+  --c-warning-bg: rgba(251, 191, 36, 0.16);
+  --c-error: #f87171;
+  --c-error-bg: rgba(248, 113, 113, 0.16);
 }
 
-.scada-canvas {
-  background-color: var(--bg-topology);
-  background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+.gridmap-scope .scada-panel {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.gridmap-scope .scada-canvas {
+  background-color: var(--muted);
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 22px 22px;
+  border-radius: calc(var(--radius) + 2px);
 }
 
-.scada-input {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  color: var(--text-primary);
-  border-radius: 10px;
-  box-shadow: var(--shadow-control);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  backdrop-filter: blur(10px);
+.gridmap-scope .scada-input {
+  background-color: var(--background);
+  border: 1px solid var(--input);
+  color: var(--foreground);
+  border-radius: calc(var(--radius) - 2px);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.scada-input:focus {
+.gridmap-scope .scada-input:focus {
   outline: none;
-  border-color: var(--c-primary);
-  box-shadow: 0 0 0 3px var(--c-primary-bg);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 25%, transparent);
 }
 
-.glass-chrome {
-  background-color: var(--bg-chrome);
-  box-shadow: 0 1px 0 var(--glass-border), 0 14px 28px -22px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(20px) saturate(160%);
+.gridmap-scope .glass-frosted {
+  background-color: var(--popover);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
-/* Frosted variant: modals sitting over a dimmed backdrop need more body
-   than a 55% surface, otherwise the dark overlay muddies the panel. */
-.glass-frosted {
-  background-color: var(--glass-frosted-bg);
-  border: 1px solid var(--glass-frosted-border);
-  box-shadow: var(--glass-shadow-hover);
-  backdrop-filter: blur(var(--glass-frosted-blur)) saturate(180%);
+.gridmap-scope .ui-hover-surface {
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.gridmap-scope .ui-hover-surface:hover {
+  background-color: var(--accent) !important;
+  color: var(--accent-foreground) !important;
 }
 
-/* Floating menus, native dropdowns and chart tooltips stay opaque for legibility */
-.glass-solid {
-  background-color: var(--bg-surface-solid);
+.gridmap-scope .ui-hover-card {
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.gridmap-scope .ui-hover-card:hover {
+  border-color: var(--ring);
 }
 
-/* Fix native dropdown option visibility in both Light & Dark modes */
-select,
-select option,
-select optgroup {
-  background-color: var(--bg-surface-solid);
-  color: var(--text-primary);
+.gridmap-scope .ui-hover-option:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
 }
 
-.recharts-default-tooltip,
-.recharts-tooltip-wrapper .recharts-default-tooltip {
-  background-color: var(--bg-surface-solid) !important;
-  border-color: var(--glass-border) !important;
-  border-radius: 12px !important;
-  box-shadow: var(--glass-shadow) !important;
-}
-
-@supports not (backdrop-filter: blur(1px)) {
-  .scada-panel,
-  .scada-inset,
-  .scada-input,
-  .glass-chrome,
-  .glass-frosted,
-  [style*="--bg-surface"] {
-    background-color: var(--bg-surface-solid);
-  }
-}
-
-/* Mobile: weak GPUs recompute backdrop-filter blurs on every scroll frame,
-   so glass surfaces fall back to solid fills and SVG flow stops repainting. */
-@media (max-width: 767px) {
-  .glass-chrome,
-  .scada-panel,
-  .scada-inset,
-  .scada-input,
-  .glass-frosted {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    background-color: var(--bg-surface-solid) !important;
-  }
-
-  .flow-forward,
-  .flow-reverse {
-    animation: none !important;
-  }
-}
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
-}
-
-:focus-visible {
-  outline: 2px solid var(--c-primary);
-  outline-offset: 2px;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes skeletonPulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
+.gridmap-scope .ui-skeleton {
+  background-color: var(--muted);
+  border-radius: calc(var(--radius) - 2px);
 }
 
 @keyframes flowForward {
-  from {
-    stroke-dashoffset: 24;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
 }
 
 @keyframes flowReverse {
-  from {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: 24;
-  }
-}
-
-.fade-enter {
-  animation: fadeIn 160ms ease-out both;
-}
-
-.ui-skeleton {
-  background-color: var(--bg-elevated);
-  border-radius: 8px;
-  animation: skeletonPulse 1.6s ease-in-out infinite;
-}
-
-/* Global subtle hover utilities */
-.ui-hover-surface {
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-.ui-hover-surface:hover {
-  background-color: var(--bg-subtle) !important;
-  color: var(--text-primary) !important;
-}
-
-.ui-hover-card {
-  transition: border-color 150ms ease, box-shadow 180ms ease, transform 180ms ease;
-}
-.ui-hover-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--glass-shadow-hover);
-  transform: translateY(-1px);
-}
-
-.ui-hover-option {
-  transition: background-color 120ms ease, color 120ms ease;
-}
-.ui-hover-option:hover {
-  background-color: var(--bg-subtle);
-}
-
-.scada-panel {
-  transition: border-color 150ms ease, background-color 200ms ease;
-}
-
-table tbody tr {
-  transition: background-color 120ms ease;
-}
-table tbody tr:hover {
-  background-color: var(--bg-subtle);
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 24; }
 }
 
 .flow-forward {
@@ -385,15 +258,19 @@ table tbody tr:hover {
   animation: flowReverse 0.9s linear infinite;
 }
 
-/* Paused by IntersectionObserver whenever the map canvas is scrolled off-screen */
 .flows-paused .flow-forward,
 .flows-paused .flow-reverse {
   animation-play-state: paused;
 }
 
+@media (max-width: 767px) {
+  .gridmap-scope .flow-forward,
+  .gridmap-scope .flow-reverse {
+    animation: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fade-enter,
-  .ui-skeleton,
   .flow-forward,
   .flow-reverse {
     animation: none;

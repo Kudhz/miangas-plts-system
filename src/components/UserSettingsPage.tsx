@@ -4,11 +4,6 @@ import {
   Trash2,
   Save,
   Lock,
-  Mail,
-  Phone,
-  Briefcase,
-  Building2,
-  User as UserIcon,
   Shield,
   CheckCircle2,
   AlertCircle,
@@ -19,6 +14,14 @@ import { api } from '../api';
 import type { UserProfile } from '../types';
 import { UserAvatar } from './UserAvatar';
 import { compressAvatarFile } from '../utils/imageResize';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Separator } from '@/components/ui/separator';
 
 interface UserSettingsPageProps {
   user: UserProfile;
@@ -61,7 +64,6 @@ export const UserSettingsPage: React.FC<UserSettingsPageProps> = ({ user, onUser
     try {
       const compressed = await compressAvatarFile(file, 256);
       setAvatarUrl(compressed);
-      // Simpan langsung ke server agar perubahan foto langsung permanen
       const res = await api.updateProfile({ avatarUrl: compressed });
       onUserUpdated(res.user);
       setProfileMsg({ type: 'ok', text: 'Foto profil berhasil diperbarui.' });
@@ -159,136 +161,107 @@ export const UserSettingsPage: React.FC<UserSettingsPageProps> = ({ user, onUser
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            Profil & Pengaturan Akun
-          </h1>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Profil & Pengaturan Akun</h1>
+          <p className="text-sm text-muted-foreground">
             Kelola foto profil, informasi kontak, jabatan, dan keamanan akun Anda.
           </p>
         </div>
-        <span
-          className="inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-full text-xs font-bold"
-          style={{
-            backgroundColor: 'var(--c-primary-bg)',
-            color: 'var(--c-primary)',
-          }}
-        >
-          <Shield className="h-3.5 w-3.5" />
-          {ROLE_LABELS[user.role]}
-        </span>
+        <Badge variant="secondary" className="self-start">
+          <Shield className="size-3.5" />
+          <span>{ROLE_LABELS[user.role]}</span>
+        </Badge>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Kolom Kiri: Foto Profil & Ringkasan */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6">
-          <div className="scada-card p-6 flex flex-col items-center text-center">
-            <div className="relative group">
-              <UserAvatar
-                name={displayName || user.displayName}
-                username={user.username}
-                avatarUrl={avatarUrl}
-                size="xl"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadingPhoto}
-                title="Ganti foto profil"
-                className="absolute bottom-0 right-0 h-8 w-8 rounded-full flex items-center justify-center shadow-md cursor-pointer transition-transform hover:scale-105 disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--c-primary)',
-                  color: 'var(--c-primary-fg)',
-                }}
-              >
-                <Camera className="h-4 w-4" />
-              </button>
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoSelect}
-              className="hidden"
-            />
-
-            <h2 className="mt-4 text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-              {displayName || user.username}
-            </h2>
-            <p className="text-xs font-data" style={{ color: 'var(--text-muted)' }}>
-              @{user.username}
-            </p>
-            {(jobTitle || department) && (
-              <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)' }}>
-                {[jobTitle, department].filter(Boolean).join(' • ')}
-              </p>
-            )}
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 w-full">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadingPhoto}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--c-primary)',
-                  color: 'var(--c-primary-fg)',
-                }}
-              >
-                <Camera className="h-3.5 w-3.5" />
-                {uploadingPhoto ? 'Memproses...' : 'Upload Foto'}
-              </button>
-              {avatarUrl && (
-                <button
+          <Card>
+            <CardContent className="pt-2 flex flex-col items-center text-center">
+              <div className="relative">
+                <UserAvatar
+                  name={displayName || user.displayName}
+                  username={user.username}
+                  avatarUrl={avatarUrl}
+                  size="xl"
+                />
+                <Button
                   type="button"
-                  onClick={handleRemovePhoto}
+                  size="icon-sm"
+                  onClick={() => fileInputRef.current?.click()}
                   disabled={uploadingPhoto}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer ui-hover-surface disabled:opacity-50"
-                  style={{
-                    borderColor: 'var(--border-hairline)',
-                    color: 'var(--c-error)',
-                  }}
+                  title="Ganti foto profil"
+                  className="absolute bottom-0 right-0 rounded-full"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Hapus
-                </button>
+                  <Camera className="size-3.5" />
+                </Button>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoSelect}
+                className="hidden"
+              />
+
+              <h2 className="mt-4 text-base font-semibold">{displayName || user.username}</h2>
+              <p className="text-xs font-data text-muted-foreground">@{user.username}</p>
+              {(jobTitle || department) && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {[jobTitle, department].filter(Boolean).join(' • ')}
+                </p>
               )}
-            </div>
 
-            <p className="text-[11px] mt-3 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              Format JPG, PNG, atau WebP. Otomatis dicrop 1:1 dan dikompresi agar ringan.
-            </p>
-          </div>
-
-          <div className="scada-card p-5 space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-              Ringkasan Akun
-            </div>
-            <div className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span style={{ color: 'var(--text-muted)' }}>Username</span>
-                <span className="font-data font-semibold" style={{ color: 'var(--text-primary)' }}>
-                  @{user.username}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span style={{ color: 'var(--text-muted)' }}>Status</span>
-                <span
-                  className="px-2 py-0.5 rounded-full text-[11px] font-bold"
-                  style={{
-                    backgroundColor: 'var(--c-success-bg)',
-                    color: 'var(--c-success)',
-                  }}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingPhoto}
                 >
-                  Aktif
-                </span>
+                  <Camera className="size-3.5" />
+                  <span>{uploadingPhoto ? 'Memproses...' : 'Upload Foto'}</span>
+                </Button>
+                {avatarUrl && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleRemovePhoto}
+                    disabled={uploadingPhoto}
+                    className="text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>Hapus</span>
+                  </Button>
+                )}
               </div>
+
+              <p className="text-xs text-muted-foreground mt-3">
+                Format JPG, PNG, atau WebP. Otomatis dicrop 1:1 dan dikompresi.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Ringkasan Akun</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
-                <span style={{ color: 'var(--text-muted)' }}>Terdaftar</span>
-                <span className="font-data" style={{ color: 'var(--text-secondary)' }}>
+                <span className="text-muted-foreground">Username</span>
+                <span className="font-data font-medium">@{user.username}</span>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Status</span>
+                <Badge variant="success">Aktif</Badge>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Terdaftar</span>
+                <span className="font-data text-muted-foreground">
                   {new Date(user.createdAt).toLocaleDateString('id-ID', {
                     day: '2-digit',
                     month: 'short',
@@ -296,302 +269,180 @@ export const UserSettingsPage: React.FC<UserSettingsPageProps> = ({ user, onUser
                   })}
                 </span>
               </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Kolom Kanan: Form Profil & Ubah Password */}
         <div className="lg:col-span-2 space-y-6">
-          <form onSubmit={handleSaveProfile} className="scada-card p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                  Informasi Pribadi & Kontak
-                </h3>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  Perbarui nama tampilan, email, nomor HP/WhatsApp, dan informasi unit kerja.
-                </p>
-              </div>
-            </div>
-
-            {profileMsg && (
-              <div
-                className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold border fade-enter"
-                style={
-                  profileMsg.type === 'ok'
-                    ? {
-                        backgroundColor: 'var(--c-success-bg)',
-                        borderColor: 'var(--accent-success-border)',
-                        color: 'var(--c-success)',
-                      }
-                    : {
-                        backgroundColor: 'var(--c-error-bg)',
-                        borderColor: 'var(--accent-danger-border)',
-                        color: 'var(--c-error)',
-                      }
-                }
-              >
-                {profileMsg.type === 'ok' ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 shrink-0" />
+          <Card>
+            <CardHeader>
+              <CardTitle>Informasi Pribadi & Kontak</CardTitle>
+              <CardDescription>
+                Perbarui nama tampilan, email, nomor HP/WhatsApp, dan informasi unit kerja.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSaveProfile} className="space-y-4">
+                {profileMsg && (
+                  <Alert variant={profileMsg.type === 'ok' ? 'success' : 'destructive'}>
+                    {profileMsg.type === 'ok' ? (
+                      <CheckCircle2 className="size-4" />
+                    ) : (
+                      <AlertCircle className="size-4" />
+                    )}
+                    <AlertDescription>{profileMsg.text}</AlertDescription>
+                  </Alert>
                 )}
-                <span>{profileMsg.text}</span>
-              </div>
-            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Nama Lengkap
-                </label>
-                <div className="relative">
-                  <UserIcon
-                    className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Nama tampilan"
-                    className="scada-input w-full pl-9 pr-3 py-2 text-xs"
-                    required
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="s-name">Nama Lengkap</Label>
+                    <Input
+                      id="s-name"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="s-email">Email</Label>
+                    <Input
+                      id="s-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="nama@instansi.go.id"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="s-phone">No. HP / WhatsApp</Label>
+                    <Input
+                      id="s-phone"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="font-data"
+                      placeholder="08..."
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="s-job">Jabatan</Label>
+                    <Input
+                      id="s-job"
+                      value={jobTitle}
+                      onChange={(e) => setJobTitle(e.target.value)}
+                      placeholder="Teknisi Listrik"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail
-                    className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@domain.com"
-                    className="scada-input w-full pl-9 pr-3 py-2 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  No. HP / WhatsApp
-                </label>
-                <div className="relative">
-                  <Phone
-                    className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="08xxxxxxxxxx"
-                    className="scada-input w-full pl-9 pr-3 py-2 text-xs font-data"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Jabatan
-                </label>
-                <div className="relative">
-                  <Briefcase
-                    className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type="text"
-                    value={jobTitle}
-                    onChange={(e) => setJobTitle(e.target.value)}
-                    placeholder="Contoh: Teknisi Listrik / Operator"
-                    className="scada-input w-full pl-9 pr-3 py-2 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Unit / Divisi
-                </label>
-                <div className="relative">
-                  <Building2
-                    className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type="text"
+                <div className="space-y-1.5">
+                  <Label htmlFor="s-dept">Unit / Departemen</Label>
+                  <Input
+                    id="s-dept"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    placeholder="Contoh: UPBU Bandara Miangas"
-                    className="scada-input w-full pl-9 pr-3 py-2 text-xs"
                   />
                 </div>
-              </div>
 
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Catatan / Bio
-                </label>
-                <textarea
-                  rows={3}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="Catatan shift, keahlian, atau informasi tambahan..."
-                  className="scada-input w-full px-3 py-2 text-xs resize-none"
-                />
-              </div>
-            </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="s-bio">Bio / Catatan</Label>
+                  <Textarea
+                    id="s-bio"
+                    rows={3}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="Keterangan singkat peran atau tugas..."
+                  />
+                </div>
 
-            <div className="flex justify-end pt-1">
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--c-primary)',
-                  color: 'var(--c-primary-fg)',
-                }}
-              >
-                <Save className="h-3.5 w-3.5" />
-                {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
-              </button>
-            </div>
-          </form>
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={savingProfile}>
+                    <Save className="size-4" />
+                    <span>{savingProfile ? 'Menyimpan...' : 'Simpan Profil'}</span>
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
 
-          {/* Ubah Password */}
-          <form onSubmit={handleSavePassword} className="scada-card p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                  Keamanan & Ubah Password
-                </h3>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  Gunakan password minimal 6 karakter yang kuat untuk melindungi akses inverter.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPw((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer ui-hover-surface"
-                style={{
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                {showPw ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                {showPw ? 'Sembunyikan' : 'Tampilkan'}
-              </button>
-            </div>
-
-            {pwMsg && (
-              <div
-                className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold border fade-enter"
-                style={
-                  pwMsg.type === 'ok'
-                    ? {
-                        backgroundColor: 'var(--c-success-bg)',
-                        borderColor: 'var(--accent-success-border)',
-                        color: 'var(--c-success)',
-                      }
-                    : {
-                        backgroundColor: 'var(--c-error-bg)',
-                        borderColor: 'var(--accent-danger-border)',
-                        color: 'var(--c-error)',
-                      }
-                }
-              >
-                {pwMsg.type === 'ok' ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 shrink-0" />
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Lock className="size-4" />
+                Ubah Password
+              </CardTitle>
+              <CardDescription>
+                Gunakan password yang kuat minimal 6 karakter untuk keamanan akun.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSavePassword} className="space-y-4">
+                {pwMsg && (
+                  <Alert variant={pwMsg.type === 'ok' ? 'success' : 'destructive'}>
+                    {pwMsg.type === 'ok' ? (
+                      <CheckCircle2 className="size-4" />
+                    ) : (
+                      <AlertCircle className="size-4" />
+                    )}
+                    <AlertDescription>{pwMsg.text}</AlertDescription>
+                  </Alert>
                 )}
-                <span>{pwMsg.text}</span>
-              </div>
-            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Password Saat Ini
-                </label>
-                <div className="relative">
-                  <Lock
-                    className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type={showPw ? 'text' : 'password'}
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Password lama"
-                    className="scada-input w-full pl-9 pr-3 py-2 text-xs"
-                  />
+                <div className="space-y-1.5">
+                  <Label htmlFor="pw-curr">Password Saat Ini</Label>
+                  <div className="relative">
+                    <Input
+                      id="pw-curr"
+                      type={showPw ? 'text' : 'password'}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      required
+                      className="pr-10"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setShowPw((s) => !s)}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
+                    >
+                      {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </Button>
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Password Baru
-                </label>
-                <div className="relative">
-                  <Lock
-                    className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type={showPw ? 'text' : 'password'}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
-                    className="scada-input w-full pl-9 pr-3 py-2 text-xs"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pw-new">Password Baru</Label>
+                    <Input
+                      id="pw-new"
+                      type={showPw ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pw-confirm">Konfirmasi Password Baru</Label>
+                    <Input
+                      id="pw-confirm"
+                      type={showPw ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  Konfirmasi Password
-                </label>
-                <div className="relative">
-                  <Lock
-                    className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type={showPw ? 'text' : 'password'}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi password baru"
-                    className="scada-input w-full pl-9 pr-3 py-2 text-xs"
-                  />
+                <div className="flex justify-end">
+                  <Button type="submit" variant="outline" disabled={savingPw}>
+                    <Lock className="size-4" />
+                    <span>{savingPw ? 'Memperbarui...' : 'Perbarui Password'}</span>
+                  </Button>
                 </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-1">
-              <button
-                type="submit"
-                disabled={savingPw}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border cursor-pointer ui-hover-surface disabled:opacity-50"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <Lock className="h-3.5 w-3.5" />
-                {savingPw ? 'Memperbarui...' : 'Perbarui Password'}
-              </button>
-            </div>
-          </form>
+              </form>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

@@ -1,17 +1,21 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Menu, Search, Bell, Download, RefreshCw, LogOut, Shield } from 'lucide-react';
-import { api, getAuthToken, setUnauthorizedHandler, type AuthUser } from './api';
 import {
-  applyThemeAndPalette,
-  loadPalettes,
-  loadSavedTheme,
-  savePalettes,
-  saveTheme,
-  type ThemePalettes,
-} from './theme';
+  Menu,
+  Search,
+  Bell,
+  Download,
+  RefreshCw,
+  LogOut,
+  Shield,
+  Sun,
+  Moon,
+  UserCog,
+  AlertCircle,
+} from 'lucide-react';
+import { api, getAuthToken, setUnauthorizedHandler, type AuthUser } from './api';
+import { applyTheme, loadSavedTheme, saveTheme } from './theme';
 import type { NavPage, OverviewResponse, ThemeMode } from './types';
 import { Sidebar } from './components/Sidebar';
-import { AppearancePicker } from './components/AppearancePicker';
 import { DashboardSkeleton } from './components/Skeleton';
 import { LoginPage } from './components/LoginPage';
 import { OverviewPage } from './components/OverviewPage';
@@ -26,10 +30,36 @@ import { SystemPage } from './components/SystemPage';
 import { AdminUsersPage } from './components/AdminUsersPage';
 import { UserSettingsPage } from './components/UserSettingsPage';
 import { UserAvatar } from './components/UserAvatar';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+const PAGE_TITLES: Record<NavPage, string> = {
+  overview: 'Dashboard',
+  pln: 'PLN & Penghematan',
+  gridmap: 'Grid Map',
+  reports: 'Laporan & Export',
+  diagnostics: '3-Phase & BMS',
+  alerts: 'Alert & Fault',
+  control: 'Inverter Control',
+  crm: 'CRM & Maintenance',
+  system: 'API & System',
+  users: 'Manajemen User',
+  settings: 'Pengaturan Akun',
+};
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadSavedTheme());
-  const [palettes, setPalettes] = useState<ThemePalettes>(() => loadPalettes());
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
 
@@ -42,10 +72,9 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    applyThemeAndPalette(theme, palettes);
+    applyTheme(theme);
     saveTheme(theme);
-    savePalettes(palettes);
-  }, [theme, palettes]);
+  }, [theme]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -98,25 +127,14 @@ export function App() {
 
   if (authChecking) {
     return (
-      <div
-        className="min-h-screen p-6 max-w-6xl mx-auto"
-        style={{ backgroundColor: 'var(--bg-canvas)' }}
-      >
+      <div className="min-h-screen bg-background p-6 max-w-6xl mx-auto">
         <DashboardSkeleton />
       </div>
     );
   }
 
   if (!authUser) {
-    return (
-      <LoginPage
-        theme={theme}
-        palettes={palettes}
-        onThemeChange={setTheme}
-        onPalettesChange={setPalettes}
-        onSuccess={(u) => setAuthUser(u)}
-      />
-    );
+    return <LoginPage theme={theme} onThemeChange={setTheme} onSuccess={(u) => setAuthUser(u)} />;
   }
 
   const isAdmin = authUser.role === 'admin';
@@ -134,7 +152,14 @@ export function App() {
     e.preventDefault();
     const q = searchQuery.toLowerCase().trim();
     if (!q) return;
-    if (q.includes('grid') || q.includes('map') || q.includes('topologi') || q.includes('cos') || q.includes('mdp') || q.includes('gedung')) {
+    if (
+      q.includes('grid') ||
+      q.includes('map') ||
+      q.includes('topologi') ||
+      q.includes('cos') ||
+      q.includes('mdp') ||
+      q.includes('gedung')
+    ) {
       setPage('gridmap');
     } else if (q.includes('pln') || q.includes('hemat') || q.includes('tarif') || q.includes('tagihan')) {
       setPage('pln');
@@ -169,10 +194,7 @@ export function App() {
   const isOnline = inverterDevice?.connectStatus === 1;
 
   return (
-    <div
-      className="min-h-screen flex transition-colors"
-      style={{ backgroundColor: 'transparent', color: 'var(--text-primary)' }}
-    >
+    <div className="min-h-screen flex bg-background text-foreground">
       <Sidebar
         active={page}
         onSelect={handleSelectPage}
@@ -186,175 +208,147 @@ export function App() {
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header
-          className="glass-chrome sticky top-0 z-30 h-[72px] px-4 lg:px-8 flex items-center justify-between gap-4 border-b"
-          style={{
-            backgroundColor: 'var(--bg-chrome)',
-            borderColor: 'var(--glass-border)',
-          }}
-        >
-          <div className="flex items-center gap-3 flex-1 max-w-md">
-            <button
+        <header className="sticky top-0 z-30 h-14 border-b bg-background/95 backdrop-blur-xs px-4 lg:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               onClick={() => setMobileOpen(true)}
               aria-label="Buka menu navigasi"
-              className="lg:hidden p-2 rounded-xl border"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-secondary)',
-              }}
+              className="lg:hidden"
             >
-              <Menu className="h-5 w-5" />
-            </button>
+              <Menu className="size-4" />
+            </Button>
 
-            <form onSubmit={handleSearchSubmit} className="relative flex-1 hidden sm:block">
-              <Search
-                className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--text-muted)' }}
-              />
-              <input
+            <div className="hidden sm:flex items-center gap-2 text-sm font-medium shrink-0">
+              <span>{PAGE_TITLES[page]}</span>
+            </div>
+
+            <Separator orientation="vertical" className="hidden md:block h-4" />
+
+            <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-sm hidden md:block">
+              <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari laporan, 3-fasa, BMS, control, tiket..."
-                className="scada-input w-full pl-10 pr-12 py-2 text-xs"
+                className="h-8 pl-8 text-xs"
               />
-              <span
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-data px-1.5 py-0.5 rounded"
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                Enter
-              </span>
             </form>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
-              style={{
-                backgroundColor: 'var(--c-primary-bg)',
-                color: 'var(--c-primary)',
-              }}
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--c-primary)' }}
-              />
-              <span>MIANGAS PLTS</span>
-            </div>
-
-            <button
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               onClick={() => fetchOverview(true)}
               disabled={refreshing}
               title="Sync data live"
               aria-label="Sync data live"
-              className="h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-secondary)',
-              }}
             >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            </button>
+              <RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </Button>
 
-            <AppearancePicker
-              theme={theme}
-              palettes={palettes}
-              onThemeChange={setTheme}
-              onPalettesChange={setPalettes}
-            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+              aria-label="Ganti tema"
+            >
+              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </Button>
 
             {isAdmin && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => handleSelectPage('crm')}
                 title="Tiket & Audit Log"
                 aria-label="Notifikasi CRM"
-                className="h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-secondary)',
-                }}
               >
-                <Bell className="h-4 w-4" />
-              </button>
+                <Bell className="size-4" />
+              </Button>
             )}
 
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={() => setPage('reports')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-opacity hover:opacity-90 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--c-primary)',
-                color: 'var(--c-primary-fg)',
-              }}
+              className="hidden sm:inline-flex"
             >
-              <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Export Laporan</span>
-            </button>
+              <Download className="size-3.5" />
+              <span>Export</span>
+            </Button>
 
-            <button
-              type="button"
-              onClick={() => setPage('settings')}
-              title={`${authUser.displayName} (@${authUser.username}) — Pengaturan Akun`}
-              aria-label="Profil dan pengaturan akun"
-              className="rounded-full cursor-pointer transition-transform hover:scale-105"
-            >
-              <UserAvatar
-                name={authUser.displayName}
-                username={authUser.username}
-                avatarUrl={authUser.avatarUrl}
-                size="md"
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Keluar (Logout)"
-              aria-label="Keluar"
-              className="h-9 w-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ui-hover-surface"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Menu akun"
+                  className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ml-1"
+                >
+                  <UserAvatar
+                    name={authUser.displayName}
+                    username={authUser.username}
+                    avatarUrl={authUser.avatarUrl}
+                    size="md"
+                  />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-0.5">
+                    <p className="text-sm font-medium leading-none">{authUser.displayName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      @{authUser.username} • {authUser.role}
+                    </p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setPage('settings')}>
+                  <UserCog className="size-4" />
+                  <span>Pengaturan Akun</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={handleLogout}>
+                  <LogOut className="size-4" />
+                  <span>Keluar</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
           {error && (
-            <div
-              className="mb-6 rounded-2xl border px-4 py-3 text-sm font-medium"
-              style={{
-                backgroundColor: 'var(--c-error-bg)',
-                borderColor: 'var(--accent-danger-border)',
-                color: 'var(--c-error)',
-              }}
-            >
-              Gagal mengambil data live: {error}. Pastikan backend berjalan di port 5001.
-            </div>
+            <Alert variant="destructive" className="mb-6">
+              <AlertCircle className="size-4" />
+              <AlertTitle>Koneksi API Terganggu</AlertTitle>
+              <AlertDescription>
+                Gagal mengambil data live: {error}. Pastikan backend berjalan di port 5001.
+              </AlertDescription>
+            </Alert>
           )}
 
           {loading && !overview && page !== 'users' && page !== 'settings' && page !== 'gridmap' ? (
             <DashboardSkeleton />
           ) : (
-            <div key={page} className="fade-enter">
+            <div key={page}>
               {page === 'overview' && overview && (
                 <OverviewPage data={overview} theme={theme} onNavigate={setPage} />
               )}
               {page === 'pln' && <PlnPage theme={theme} />}
-              {page === 'gridmap' && <GridMapPage overview={overview} isAdmin={isAdmin} />}
+              {page === 'gridmap' && (
+                <div className="gridmap-scope">
+                  <GridMapPage overview={overview} isAdmin={isAdmin} />
+                </div>
+              )}
               {page === 'reports' && <ReportsPage theme={theme} />}
               {page === 'diagnostics' && overview && <DiagnosticsPage data={overview} />}
               {page === 'alerts' && <AlertsPage />}
@@ -362,29 +356,29 @@ export function App() {
                 (isAdmin ? (
                   <ControlPage inverterSn={overview?.inverterSn ?? null} />
                 ) : (
-                  <div className="scada-card p-8 text-center space-y-2">
-                    <Shield className="h-8 w-8 mx-auto" style={{ color: 'var(--c-error)' }} />
-                    <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                      Akses Terbatas (Khusus Admin)
-                    </h2>
-                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Halaman Inverter Control hanya dapat diakses oleh Administrator.
-                    </p>
-                  </div>
+                  <Card>
+                    <CardContent className="py-12 text-center space-y-2">
+                      <Shield className="size-8 mx-auto text-destructive" />
+                      <h2 className="text-base font-semibold">Akses Terbatas (Khusus Admin)</h2>
+                      <p className="text-sm text-muted-foreground">
+                        Halaman Inverter Control hanya dapat diakses oleh Administrator.
+                      </p>
+                    </CardContent>
+                  </Card>
                 ))}
               {page === 'crm' &&
                 (isAdmin ? (
                   <CrmPage />
                 ) : (
-                  <div className="scada-card p-8 text-center space-y-2">
-                    <Shield className="h-8 w-8 mx-auto" style={{ color: 'var(--c-error)' }} />
-                    <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                      Akses Terbatas (Khusus Admin)
-                    </h2>
-                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Halaman CRM & Maintenance hanya dapat diakses oleh Administrator.
-                    </p>
-                  </div>
+                  <Card>
+                    <CardContent className="py-12 text-center space-y-2">
+                      <Shield className="size-8 mx-auto text-destructive" />
+                      <h2 className="text-base font-semibold">Akses Terbatas (Khusus Admin)</h2>
+                      <p className="text-sm text-muted-foreground">
+                        Halaman CRM & Maintenance hanya dapat diakses oleh Administrator.
+                      </p>
+                    </CardContent>
+                  </Card>
                 ))}
               {page === 'system' && <SystemPage onForceRefresh={() => fetchOverview(true)} />}
               {page === 'users' && (
